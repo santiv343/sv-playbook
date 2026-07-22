@@ -16,3 +16,7 @@ scripts/*
 
 # Superpowers scratch workspace
 .superpowers/
+
+# Consola serve (workspace Vite+Svelte)
+src/serve/web/node_modules/
+src/serve/web/.vite-cache/
