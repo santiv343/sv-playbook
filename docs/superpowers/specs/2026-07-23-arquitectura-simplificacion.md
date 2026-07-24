@@ -1934,6 +1934,13 @@ evidencia de una tabla específica sin uso real (mismo patrón que
 `protocol_*`), se retira con el mismo mecanismo (packet de remoción,
 PRINCIPLE-015), no por intuición de que "83 suena a mucho".
 
+**Aceptado por el founder** tras un mapa visual completo (diagramas ER
+reales por dominio + los 4 patrones que explican el conteo: estado
+mutable/historial append-only, definición versionada/activación,
+receipt por paso, uniones N:M) — *"si son las mínimas que podemos [tener],
+está ok"*. 74 queda confirmado como el mínimo real, sin más fusiones
+pendientes. D57 cierra sin acción adicional.
+
 ### D58 — Cerrado: la autoría de packets en `.md` se retira, no sobrevive como conveniencia
 
 Pregunta que había quedado abierta (D6/[remaining-work.md](architecture-2026-07-23/remaining-work.md)):

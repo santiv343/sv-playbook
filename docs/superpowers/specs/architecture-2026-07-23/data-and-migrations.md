@@ -113,6 +113,10 @@ sin evidencia de no-uso concreta (mismo estándar que ya se aplicó acá:
 si aparece, se retira con su propio packet de remoción, PRINCIPLE-015 —
 no por intuición de que el número parece alto).
 
+**Cerrado**: aceptado por el founder tras revisar el mapa visual completo
+(diagramas ER por dominio + los 4 patrones que explican el conteo) — 74
+es el mínimo real, sin fusiones pendientes.
+
 ## `schema/core.ts` — no confundir con `contracts/`
 
 Mini-librería de validación interna tipo-Zod (`s.object`,
