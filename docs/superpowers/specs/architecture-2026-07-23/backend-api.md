@@ -92,12 +92,14 @@ fuente, N espejos" (ver [principles-and-taste.md](principles-and-taste.md));
 no es ayuda de comandos como `describe`/`docs`/`generate-index`, que sí
 mueren sin reemplazo.
 
-**Pendiente de reevaluar, no cerrado:** `workspace.ts` ("clasificar paths
-sucios contra write sets") dependía de un humano con archivos sucios en un
-cwd ambiente — con el backend creando/destruyendo worktrees (ver
-[operational-decisions.md](operational-decisions.md)), el caso de uso
-original puede haber dejado de aplicar. Se revisa al implementar el ciclo
-de vida de worktrees, no antes.
+`GET /workspace/classify?worktree=<path>` → `classifyWorkspace(store,
+repoRoot)` (`workspace/classification.ts:143`, D60) — cruza `git
+status` real contra los `write_set` de todos los packets activos/
+planificados y devuelve quién es dueño de cada archivo sucio
+(CURRENT/PLANNED/AMBIGUOUS/TERMINAL/ORPHAN). La función ya toma el
+worktree como parámetro explícito, sin nada ambiente — sobrevive sin
+cambios, mismo patrón que `ensureSession` (D11): sólo el wrapper CLI
+que inferría el worktree del cwd (`getCwd()`) desaparece, la lógica no.
 
 ## Principio a llevar al port: la superficie de rutas debe ser autodescubrible desde una sola fuente
 

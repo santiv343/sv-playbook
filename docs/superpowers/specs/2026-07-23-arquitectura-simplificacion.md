@@ -2022,22 +2022,60 @@ segunda pasada, sin encontrar más casos stale ni más scope real para el
 pivote de arquitectura — quedan como estaban, `unvalidated`, válidas
 como backlog de producto, no re-litigadas acá.
 
+### D60 — Cerrado: `workspace.ts` sobrevive con ruta explícita, mismo patrón que D11
+
+Quedaba marcado "pendiente de reevaluar, no cerrado" en
+[backend-api.md](architecture-2026-07-23/backend-api.md) — pregunta del
+founder ("¿seguro que ninguna pregunta abierta?") forzó revisarlo en vez
+de darlo por cerrado sin chequear. Leído `classifyWorkspace(store,
+repoRoot)` (`workspace/classification.ts:143`): es una función pura que
+YA toma el worktree como parámetro explícito, cruzando `git status` real
+contra los `write_set` de todos los packets activos/planificados
+(CURRENT/PLANNED/AMBIGUOUS/TERMINAL/ORPHAN). Lo único atado a la CLI es
+el wrapper (`cli/commands/workspace.ts:46`, `getCwd()` para inferir el
+worktree del proceso invocador) — no la lógica de negocio.
+
+**Resuelto**: mismo patrón que D11 (`ensureSession`) — el concepto
+sobrevive, sólo cambia de mecanismo. El caso de uso real tampoco
+depende de la arquitectura vieja: un humano (vía frontend) señalando
+CUALQUIER worktree —el suyo propio, local, con archivos sucios a mano,
+o uno de los que el backend gestiona automático por D22.3— y
+preguntando "¿de quién es este archivo sucio, choca con algún write_set
+activo?" sigue siendo información real. Se agrega a
+[backend-api.md](architecture-2026-07-23/backend-api.md):
+`GET /workspace/classify?worktree=<path>` → `classifyWorkspace` directo,
+sin cambios a la función. No quedan preguntas de arquitectura sin
+cerrar — el único ítem no resuelto que sigue en pie es la pregunta de
+diseño de frontend (distinguir verdad mecánica de resumen de agente,
+[remaining-work.md](architecture-2026-07-23/remaining-work.md)),
+diferida a propósito, no por falta de revisión.
+
 ## Puntos abiertos / en discusión
 
-Ninguno. Inventario completo (D1-D22), cruce contra la auditoría
-PRINCIPLE-016 previa (D23-D27), cruce contra los 16 PRINCIPLE-XXX
-completos (D28-D31), cruce contra el perfil de juicio humano completo
-HJ-001..HJ-021 (D32-D38), cruce contra `cross-reference.md` (D39-D41),
-inventario completo de los 39 documentos de `docs/`+`content/`
-(D46-D49), barrido completo del backlog de ~130 IDEAs (D50-D54), la
-resolución del founder sobre el rename de rutas (D55), y el cierre de
-los tramos faltantes del mapa de flujo (D56, `contracts/`,
-`check/`+`enforcement/`+`verification/`, `db/` migraciones, `schema/`,
-`adopt/`, `packets/`, `sprints/`, `reconcile/`) cierran todo lo
-identificado. La única pregunta que había quedado formalmente abierta
-para el founder (D51: renombrar `/tasks`→`/packets` en E5) ya se
-respondió y se aplicó (D55) — no queda ninguna decisión pendiente de
-terceros, y el mapa de flujo ([mapa-flujo-app.md](2026-07-23-mapa-flujo-app.md))
+**Cero preguntas de arquitectura sin decidir.** Inventario completo
+(D1-D22), cruce contra la auditoría PRINCIPLE-016 previa (D23-D27),
+cruce contra los 16 PRINCIPLE-XXX completos (D28-D31), cruce contra el
+perfil de juicio humano completo HJ-001..HJ-021 (D32-D38), cruce contra
+`cross-reference.md` (D39-D41), inventario completo de los 39
+documentos de `docs/`+`content/` (D46-D49), barrido completo del
+backlog de ~130 IDEAs, dos veces (D50-D54, D59), la resolución del
+founder sobre el rename de rutas (D51/D55), el cierre de los tramos
+faltantes del mapa de flujo (D56), la auditoría real de las 83/74
+tablas de la DB aceptada por el founder (D57), el retiro de la autoría
+`.md` (D58), y `workspace.ts` (D60, cerrado recién al responder "¿seguro
+que ninguna pregunta abierta?" con una relectura real en vez de
+reafirmar la respuesta anterior) — no queda ninguna decisión de
+arquitectura pendiente de terceros.
+
+**Una pregunta queda abierta a propósito, no por falta de revisión**:
+el diseño concreto de cómo el frontend distingue verdad mecánica de
+resumen de agente (HJ-015/HJ-019) — es trabajo de diseño de UI real
+(mockups, componentes), no algo que se resuelve leyendo más código de
+backend. Documentado en
+[remaining-work.md](architecture-2026-07-23/remaining-work.md), queda
+para cuando se diseñe el frontend en concreto.
+
+El mapa de flujo ([mapa-flujo-app.md](2026-07-23-mapa-flujo-app.md))
 cubre ahora los ~28.000 líneas de la tabla de tamaño original completa,
 subsistema por subsistema, con cita `archivo:línea`. Salvedad honesta
 de D38 sigue vigente: todo sigue en estado `DECLARED`, ninguna de estas
