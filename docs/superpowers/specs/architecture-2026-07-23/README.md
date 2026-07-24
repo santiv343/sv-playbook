@@ -1,5 +1,10 @@
 # Arquitectura nueva — índice
 
+**¿Retomando esto después de una pausa, o en una sesión nueva?** Empezá
+por [HANDOFF.md](HANDOFF.md) — estado exacto, qué falta, disciplina a
+mantener. Este documento (README) es el índice de contenido; HANDOFF es
+la foto de continuidad.
+
 **Estado:** `DECLARED` (nada de esto está implementado — ver
 [Estado y trazabilidad](#estado-y-trazabilidad) abajo). Estos documentos son
 el punto limpio de partida para escribir el spec de implementación
