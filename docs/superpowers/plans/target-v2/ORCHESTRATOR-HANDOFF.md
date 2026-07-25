@@ -6,7 +6,74 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (post wave 5)
+## Estado al 2026-07-25 (RELEVO — post wave 5 integrada, wave 6 sin despachar)
+
+**Último HEAD de `target-v2/integration`:** `0b4c90e` (chore: handoff post
+wave 5). 13/30 packages integrados. Ver STATUS.md para el dato vivo.
+
+### Wave 6 — LISTA PARA DESPACHAR (worktrees ya creados, implementadores NO despachados)
+
+- `.worktrees/target-v2/pkg-103`, rama `target-v2/pkg-103-opencode`, base `0b4c90e`.
+- `.worktrees/target-v2/pkg-104`, rama `target-v2/pkg-104-mcp`, base `0b4c90e`.
+- Ambos `ready` en STATUS.md. Scopes disjuntos → paralelizar.
+- El dispatch falló DOS veces por 403 de cuota del provider. Reintentar.
+- Notas para los briefs (el patrón completo está abajo en "Protocolo"):
+  - **PKG-103** (blockers 101+102 ✓): `AgentExecutionPort` + adapter OpenCode,
+    effect `agent-turn-v1` en el registry de PKG-101 por ports públicos, sin
+    tabla nueva, sin workspace/Git. Verificar si el binario `opencode` existe;
+    el live fixture puede quedar gated a su presencia, fake contract suite
+    obligatoria. Registrar efecto = seam exportado (composition root es del
+    integrador/PKG-109).
+  - **PKG-104** (blockers 100+101 ✓): `/mcp` Streamable HTTP derivado del
+    MISMO Operation Registry de PKG-100; capability firmada (jose) stateless,
+    revocación por grant/attempt state, sin tabla de tokens; MCP nunca toca
+    repositories (gate mecanizado AC6). Debe recoger el follow-up de PKG-101:
+    `EffectInvocation` debería incluir `effectKey`/`stepSeq` para idempotency
+    hacia el exterior en `invoke` — si toca internals de jobs, seam mínimo
+    declarado o follow-up explícito.
+
+### Lecciones de integración (waves 2 y 5)
+
+Al integrar packages paralelos, el segundo/tercer rebase SIEMPRE conflictúa
+en estos seams (resolver por UNIÓN, nunca elegir un lado):
+`packages/contracts/package.json` (subpath exports, orden alfabético),
+`packages/contracts/src/index.ts` (re-exports — OJO: en wave 5 la unión
+perdió el export de `conversations` y hubo que restaurarlo con un commit de
+integración; verificar los re-exports después de cada unión),
+`apps/backend/src/app.ts` + `app.test.ts` + `app.composition.test.ts`
+(AppModules/buildAppModules/plugin registration + fakes),
+`apps/frontend/src/app/AppRoutes.tsx` (imports + rutas),
+`apps/backend/src/platform/postgres/connection.ts` (DatabaseSchema),
+`schema-budget.integration.test.ts` (snapshot de tablas, orden alfabético),
+tests de cleanup TRUNCATE de projects (ahora incluye tablas authority +
+CASCADE por conversations).
+Después de cada rebase: verify verde con PG real ANTES del merge --ff-only.
+Reviews: implementador y revisor son agentes distintos; changes-requested →
+mismo implementador (mismo scope) → re-review (mismo revisor).
+
+### Cola de waves restante
+
+- Wave 6: PKG-103 + PKG-104 (paralelo) — lista, arriba.
+- Wave 7: PKG-109 (S1 gate HITL-ish: blockers 100–104; integration package
+  del slice: composition roots, wiring del worker/effects/plugins MCP).
+- Wave 8: PKG-200. Wave 9: PKG-201 + PKG-202. Wave 10: PKG-203.
+- Wave 11: PKG-209 (S2 gate). Wave 12: PKG-300 + PKG-304. Wave 13: PKG-301.
+- Wave 14: PKG-302. Wave 15: PKG-303. Wave 16: PKG-309 (S3 HITL gate —
+  complexity gate + dogfood; NO continuar si falla el gate de complejidad).
+- Wave 17: PKG-400, 401, 402, 403, 405 (paralelo). Wave 18: PKG-404.
+- Wave 19: PKG-409 (S4 final HITL).
+- D94 (semántica scheduler/tasks) es OBLIGATORIA desde PKG-203/300: leer
+  §10 del prompt orquestador original o el contrato §15/§17.
+
+### Pendientes humanos conocidos
+
+- **D95** (propuesta documentada abajo): anonimato de `/api/health/ready`.
+- Al final: push de `target-v2/integration` + PR final (o integración por la
+  política normal del repo). PR #209 (docs branch) sigue abierta aparte.
+- Verificar al cierre: E2E completo del ciclo de producto, backup/restore
+  rehearsal (PKG-403), gate de complejidad final, sin worktrees sucios.
+
+## Historial (post waves 4-5)
 
 | PKG-100 | `5382bb1` | Authority registry + grants + human proposals. Aprobado ronda 1 (cadena de confirmación resistió 5 vectores de falsación). |
 | PKG-101 | `4d7c419` | Job engine + effect registry + worker loop único. Aprobado ronda 1. Follow-ups: ventana doble-invoke con worker vivo-particionado; `EffectInvocation` sin effectKey/stepSeq en invoke (para PKG-104); gate AC7 es string-matching. |
