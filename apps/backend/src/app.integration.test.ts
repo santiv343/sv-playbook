@@ -1,0 +1,110 @@
+import { fileURLToPath } from "node:url";
+
+import {
+  PROBLEM_TYPES,
+  problemDetailsSchema,
+} from "@sv-playbook/contracts/health";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { buildApp } from "./app.js";
+import type { Environment } from "./platform/config/environment.js";
+import { loadInstanceConfig } from "./platform/config/instance.js";
+import {
+  checkDatabaseReachable,
+  createDatabase,
+  destroyDatabase,
+} from "./platform/postgres/connection.js";
+import {
+  getMigrationStatus,
+  migrateToLatest,
+} from "./platform/postgres/migrator.js";
+
+const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
+
+function adminUrl(serverUrl: string): string {
+  const url = new URL(serverUrl);
+  url.pathname = "/postgres";
+  return url.toString();
+}
+
+describe.runIf(TEST_DATABASE_URL)(
+  "readiness against real Postgres (integration)",
+  () => {
+    beforeAll(async () => {
+      const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+      await admin.connect();
+      const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${dbName}`);
+      await admin.end();
+    });
+
+    afterAll(async () => {
+      const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+      await admin.connect();
+      const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.end();
+    });
+
+    it("is degraded before migrate and ready after migrate", async () => {
+      const environment: Environment = Object.freeze({
+        databaseUrl: TEST_DATABASE_URL!,
+        host: "127.0.0.1",
+        port: 8080,
+        configPath: "unused",
+        frontendDistPath: fileURLToPath(
+          new URL("./platform/http/fixtures/dist", import.meta.url),
+        ),
+      });
+      const configResult = await loadInstanceConfig(
+        fileURLToPath(
+          new URL("../../../config/instance.json", import.meta.url),
+        ),
+      );
+      expect(configResult.ok).toBe(true);
+
+      const db = createDatabase(TEST_DATABASE_URL!);
+      const { app, shutdown } = await buildApp({
+        environment,
+        configResult,
+        probes: {
+          databaseReachable: () => checkDatabaseReachable(db),
+          migrationStatus: () => getMigrationStatus(db),
+        },
+        onShutdown: [],
+      });
+      try {
+        const degraded = await app.inject({
+          method: "GET",
+          url: "/api/health/ready",
+        });
+        expect(degraded.statusCode).toBe(503);
+        expect(problemDetailsSchema.parse(degraded.json()).type).toBe(
+          PROBLEM_TYPES.migrationsPending,
+        );
+
+        // Live keeps answering while readiness is degraded.
+        const live = await app.inject({
+          method: "GET",
+          url: "/api/health/live",
+        });
+        expect(live.statusCode).toBe(200);
+
+        const migrated = await migrateToLatest(db);
+        expect(migrated.ok).toBe(true);
+
+        const ready = await app.inject({
+          method: "GET",
+          url: "/api/health/ready",
+        });
+        expect(ready.statusCode).toBe(200);
+        expect(ready.json().status).toBe("ready");
+      } finally {
+        await shutdown();
+        await destroyDatabase(db);
+      }
+    });
+  },
+);
