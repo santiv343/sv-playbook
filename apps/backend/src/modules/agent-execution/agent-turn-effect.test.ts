@@ -163,6 +163,33 @@ describe("agent-turn-v1 effect definition", () => {
   // marker path matches what probe() reads. This test proves the production
   // path works end to end: compute → invoke (with stored key) → probe (with
   // stored key) → completed.
+  it("PKG-109: the receipt carries the real contextDigest from RunSpec (not a placeholder)", async () => {
+    // Proves the cross-domain fix: context compiler → RunSpec → adapter →
+    // receipt must carry the same digest end to end.
+    const port = new FakeAgentExecutionPort();
+    const effect = createAgentTurnEffect(port);
+
+    const REAL_DIGEST = "c".repeat(64);
+    const spec: RunSpec = {
+      project: "digest-test",
+      conversation: "digest-conv",
+      role: "human-interface",
+      contextDigest: REAL_DIGEST,
+      providerProfile: "opencode-v1",
+      allowedCapabilities: [],
+    };
+
+    const receipt = await effect.invoke(effect.prepare(spec), {
+      jobId: "job-digest-1",
+      stepId: "step-1",
+      attempt: 1,
+    });
+
+    expect(receipt.contextDigest).toBe(REAL_DIGEST);
+    expect(receipt.contextDigest).not.toBe("pending-digest");
+    expect(receipt.contextDigest).not.toBe("a".repeat(64));
+  });
+
   it("PKG-103-AC4: invoke uses stored effectKey — probe finds the receipt (real engine path)", async () => {
     // Capturing port that stores receipts on observe (like the real adapter's
     // marker system) so probe can find them after invoke.

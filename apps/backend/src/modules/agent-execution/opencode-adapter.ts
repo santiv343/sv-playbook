@@ -54,6 +54,9 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
       abort: AbortController;
     }
   >();
+  // PKG-109: store the RunSpec's contextDigest per effectKey so the receipt
+  // built in observe() carries the real digest (not a placeholder).
+  private readonly contextDigests = new Map<string, string>();
 
   constructor(deps: OpenCodeAdapterDeps) {
     this.opencodeBinary = deps.opencodeBinary;
@@ -125,6 +128,8 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
     });
 
     this.processes.set(effectKey, { process: opened, abort });
+    // Store the real contextDigest from the spec for the receipt (PKG-109).
+    this.contextDigests.set(effectKey, spec.contextDigest);
 
     return { sessionId: effectKey, turnId: `turn-${effectKey}` };
   }
@@ -145,6 +150,11 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
     const result = await entry.process;
     this.processes.delete(sessionId);
 
+    // Delete context digest storage so it doesn't leak across runs.
+    const contextDigest =
+      this.contextDigests.get(sessionId) ?? "pending-digest";
+    this.contextDigests.delete(sessionId);
+
     if (result.exitCode === 0) {
       const lines = result.stdout.trim().split("\n").filter(Boolean);
       const lastLine = lines[lines.length - 1];
@@ -160,7 +170,7 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
       const receipt: AgentTurnReceipt = {
         providerSessionId: sessionId,
         providerTurnId: `turn-${sessionId}`,
-        contextDigest: "pending-digest",
+        contextDigest,
         structuredOutput,
       };
 
@@ -196,6 +206,7 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
 
     entry.abort.abort();
     this.processes.delete(sessionId);
+    this.contextDigests.delete(sessionId);
   }
 
   async probe(
@@ -226,6 +237,7 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
       this.cancel(key);
     }
     this.processes.clear();
+    this.contextDigests.clear();
     try {
       rmSync(this.markerDir, { recursive: true, force: true });
     } catch {

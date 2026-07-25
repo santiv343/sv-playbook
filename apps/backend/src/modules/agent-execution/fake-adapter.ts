@@ -12,6 +12,8 @@ import type {
 
 export class FakeAgentExecutionPort implements AgentExecutionPort {
   private readonly completed = new Map<string, AgentTurnReceipt>();
+  // PKG-109: store the real contextDigest from the spec for receipt fidelity.
+  private readonly contextDigests = new Map<string, string>();
 
   seedReceipt(effectKey: string, receipt: AgentTurnReceipt): void {
     this.completed.set(effectKey, receipt);
@@ -19,13 +21,15 @@ export class FakeAgentExecutionPort implements AgentExecutionPort {
 
   clear(): void {
     this.completed.clear();
+    this.contextDigests.clear();
   }
 
   async start(
-    _spec: RunSpec,
+    spec: RunSpec,
     effectKey: string,
   ): Promise<{ sessionId: string; turnId: string }> {
-    void _spec;
+    void spec;
+    this.contextDigests.set(effectKey, spec.contextDigest);
     return { sessionId: effectKey, turnId: `turn-${effectKey}` };
   }
 
@@ -33,12 +37,14 @@ export class FakeAgentExecutionPort implements AgentExecutionPort {
     sessionId: string,
     turnId: string,
   ): Promise<AgentTurnObserveResult> {
+    const contextDigest = this.contextDigests.get(sessionId) ?? "a".repeat(64);
+    this.contextDigests.delete(sessionId);
     return {
       state: "completed",
       receipt: {
         providerSessionId: sessionId,
         providerTurnId: turnId,
-        contextDigest: "a".repeat(64),
+        contextDigest,
         structuredOutput: { echoed: true },
       },
     };
@@ -46,6 +52,7 @@ export class FakeAgentExecutionPort implements AgentExecutionPort {
 
   async cancel(_sessionId: string): Promise<void> {
     void _sessionId;
+    this.contextDigests.delete(_sessionId);
   }
 
   async probe(
