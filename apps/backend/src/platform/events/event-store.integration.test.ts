@@ -1,4 +1,7 @@
-import { UnsafeEventPayloadError } from "@sv-playbook/contracts/events";
+import {
+  UnsafeEventPayloadError,
+  UnsafeEventTypeError,
+} from "@sv-playbook/contracts/events";
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -144,6 +147,52 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
       }),
     ).rejects.toBeInstanceOf(UnsafeEventPayloadError);
     expect(await listAppEventsAfter(eventDb, 0, 10)).toEqual([]);
+  });
+
+  it("PKG-022-D1: rejects an event type with control characters and rolls back the mutation", async () => {
+    const eventDb = asEventDatabase(db);
+    // The forged type would inject id:/event:/data: lines into the SSE
+    // frame on the wire; the write path must refuse it before it persists.
+    await expect(
+      withMutationAndEvent(
+        eventDb,
+        {
+          eventType: "task.status-changed\nid: 99999\nevent: forged\ndata: {}",
+          payload: { taskId: "task-9" },
+        },
+        async (trx) => {
+          await sql`INSERT INTO ac1_mutations (id) VALUES (3)`.execute(trx);
+        },
+      ),
+    ).rejects.toBeInstanceOf(UnsafeEventTypeError);
+
+    expect(await mutationCount()).toBe(0);
+    expect(await listAppEventsAfter(eventDb, 0, 10)).toEqual([]);
+
+    await expect(
+      insertAppEvent(eventDb, { eventType: "a\rb", payload: {} }),
+    ).rejects.toBeInstanceOf(UnsafeEventTypeError);
+  });
+
+  it("PKG-022-D2: direct concurrent inserts hold the writer lock (gapless)", async () => {
+    const eventDb = asEventDatabase(db);
+    // insertAppEvent is a public write path; using it concurrently must
+    // keep the same commit-order == sequence-order invariant as the
+    // transaction helper.
+    await Promise.all(
+      [0, 1, 2, 3, 4].map((i) =>
+        insertAppEvent(eventDb, {
+          eventType: "job.progress",
+          payload: { step: i },
+        }),
+      ),
+    );
+    const events = await listAppEventsAfter(eventDb, 0, 10);
+    const sequences = events.map((e) => e.sequence).sort((a, b) => a - b);
+    expect(sequences).toHaveLength(5);
+    for (let i = 1; i < sequences.length; i++) {
+      expect(sequences[i]).toBe(sequences[i - 1]! + 1);
+    }
   });
 
   it("assigns gapless contiguous sequences under concurrent writers", async () => {

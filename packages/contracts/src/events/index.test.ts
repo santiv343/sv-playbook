@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   appEventSchema,
   assertSafeEventPayload,
+  assertSafeEventType,
   EVENTS_PROBLEM_TYPES,
   FORBIDDEN_EVENT_PAYLOAD_FIELDS,
   UnsafeEventPayloadError,
+  UnsafeEventTypeError,
 } from "./index.js";
 
 function validEvent() {
@@ -39,6 +41,29 @@ describe("appEventSchema", () => {
     expect(() =>
       appEventSchema.parse({ ...validEvent(), eventType: "" }),
     ).toThrow();
+  });
+
+  it("rejects an event type with control characters (SSE injection)", () => {
+    expect(() =>
+      appEventSchema.parse({ ...validEvent(), eventType: "a\nid: 99" }),
+    ).toThrow();
+  });
+});
+
+describe("assertSafeEventType (PKG-022-D1)", () => {
+  it("accepts ordinary event types", () => {
+    expect(() => assertSafeEventType("task.status-changed")).not.toThrow();
+    expect(() => assertSafeEventType("job.progress.v2")).not.toThrow();
+  });
+
+  it.each([
+    ["task.status-changed\nid: 99999\nevent: forged\ndata: {}", "newline"],
+    ["a\rb", "carriage return"],
+    ["a\u0007b", "bell"],
+    ["a\u007fb", "delete"],
+    ["", "empty"],
+  ])("rejects an event type containing %s", (eventType) => {
+    expect(() => assertSafeEventType(eventType)).toThrow(UnsafeEventTypeError);
   });
 });
 
