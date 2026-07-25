@@ -6,9 +6,37 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (post wave 3)
+## Estado al 2026-07-25 (post wave 4 — S0 COMPLETO)
 
-(Entrada anterior: post wave 2. Wave 3 integró PKG-021 — ver tabla.)
+S0 (Slice 0) cerrado: recorrido frontend→backend→Postgres integrado, durable,
+sin agentes, con Playwright E2E verde. Slice gates: S0 ✅ (PKG-029).
+
+| PKG-029 | `16ba2be` | S0 gate. Aprobado ronda 1. Phantom deps regularizadas, casts eliminados, cookie parser único, schema budget mecanizado (parseado del contrato §6). E2E Playwright queda como `test:e2e` separado de `verify` (requiere Docker+browser). |
+
+### Propuesta D95 (documentada, NO aplicada — pendiente decisión humana)
+
+**Tensión:** contrato §5 dice "Sólo liveness es anónima", pero
+`/api/health/ready` es anónimo desde PKG-010 y la healthcheck de Docker lo
+requiere (no puede portar sesión). Los ACs normativos de PKG-029 (AC5:
+"salvo health", misma autoridad D90–D94) sancionan la excepción.
+**Recomendación:** enmendar §5 a "Sólo los endpoints de health
+(liveness/readiness) son anónimos; readiness expone sólo labels ok/failed".
+**Alternativas:** (a) mover healthcheck a `/live` (pierde gating por
+migraciones); (b) exigir sesión en `ready` (rompe Compose healthcheck).
+**Estado:** se continúa con la interpretación de los ACs (health anónimo);
+la enmienda formal del contrato queda para el humano en el próximo
+checkpoint HITL (PKG-309) o antes si quiere decidirla.
+
+### En curso / siguiente (post wave 4)
+
+- **Wave 5 = PKG-100 (authority registry) + PKG-101 (job engine) + PKG-102
+  (conversations) en PARALELO** (blocker común: PKG-029, scopes disjuntos).
+- Después wave 6: PKG-103 (blockers 101+102), PKG-104 (blockers 100+101).
+  Wave 7: PKG-109 (S1 gate).
+
+<details><summary>Estados anteriores (post waves 2-3)</summary>
+
+(Entradas anteriores archivadas abajo. Waves 3-4 integraron PKG-021 y PKG-029 — ver tabla.)
 
 | PKG-021 | `ab81927` | Project/intent. Aprobado ronda 1. Observaciones menores: puntero active reversible por SQL directo (monotonía no mecanizada); NUL byte en intent → 500 no tipado en vez de 422. Candidatas a hardening en PKG-029 o posterior. |
 
@@ -24,7 +52,7 @@ reemplaza a esos; sólo registra el estado operativo de la orquestación.
   dejada por el review de PKG-021), auth de ready/config endpoints.
 - Después: wave 5 = PKG-100, PKG-101, PKG-102 en paralelo (blocker: PKG-029).
 
-<details><summary>Estado anterior (post wave 2)</summary>
+<details><summary>Historia waves 2-3</summary>
 
 - Repo: `C:/Users/santi/Desktop/projects/sv-playbook` (checkout principal en
   rama `docs/arch-simplification-audit-2026-07-23`, PR #209 OPEN — no tocarla
