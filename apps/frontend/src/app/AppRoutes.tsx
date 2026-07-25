@@ -1,0 +1,89 @@
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
+
+import { fetchSession } from "../features/auth/auth-api.js";
+import { AuthPage, SESSION_QUERY_KEY } from "../features/auth/AuthPage.js";
+import { deriveAuthView } from "../features/auth/auth-view-model.js";
+import { HealthPage } from "../features/health/HealthPage.js";
+import { ProjectDetailPage } from "../features/projects/ProjectDetailPage.js";
+import { ProjectsPage } from "../features/projects/ProjectsPage.js";
+
+// Frontend composition root (PKG-029): the S0 navigation
+// auth -> projects -> intent. Session gating derives from the SAME session
+// query the auth page owns (single source: SESSION_QUERY_KEY); an
+// unavailable backend renders its own state inside each page, the gate only
+// distinguishes "live session" from "no live session".
+
+function useSessionView() {
+  const session = useQuery({
+    queryKey: SESSION_QUERY_KEY,
+    queryFn: fetchSession,
+    retry: false,
+  });
+  return deriveAuthView({ status: session.status, data: session.data });
+}
+
+// Protected surface: without a live session the only destination is /auth.
+function RequireSession({ children }: { children: ReactNode }) {
+  const view = useSessionView();
+  if (view.kind === "active") {
+    return children;
+  }
+  if (view.kind === "loading") {
+    return <p data-session-gate="loading">Checking session…</p>;
+  }
+  return <Navigate to="/auth" replace />;
+}
+
+// /auth: with a live session there is nothing to do here — go to projects.
+function AuthRoute() {
+  const view = useSessionView();
+  if (view.kind === "active") {
+    return <Navigate to="/projects" replace />;
+  }
+  return <AuthPage />;
+}
+
+function ProjectsRoute() {
+  const navigate = useNavigate();
+  return (
+    <ProjectsPage
+      onSelectProject={(projectId) => void navigate(`/projects/${projectId}`)}
+    />
+  );
+}
+
+function ProjectDetailRoute() {
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) {
+    return <Navigate to="/projects" replace />;
+  }
+  return <ProjectDetailPage projectId={projectId} />;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/auth" element={<AuthRoute />} />
+      <Route
+        path="/projects"
+        element={
+          <RequireSession>
+            <ProjectsRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/projects/:projectId"
+        element={
+          <RequireSession>
+            <ProjectDetailRoute />
+          </RequireSession>
+        }
+      />
+      <Route path="/health" element={<HealthPage />} />
+      <Route path="*" element={<Navigate to="/projects" replace />} />
+    </Routes>
+  );
+}

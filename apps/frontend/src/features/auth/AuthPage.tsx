@@ -14,7 +14,7 @@ import { AuthStatusView } from "./AuthStatusView.js";
 // session query is invalidated, the refetch comes back no-session and the
 // view returns to bootstrap-required (AC5).
 
-const SESSION_QUERY_KEY = ["auth", "session"] as const;
+export const SESSION_QUERY_KEY = ["auth", "session"] as const;
 
 function bootstrapErrorMessage(reason: string): string {
   switch (reason) {

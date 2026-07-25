@@ -64,10 +64,13 @@ describe("App routes (PKG-029)", () => {
     expect(html).toContain('data-auth-form="bootstrap"');
   });
 
-  it("redirects /auth to /projects once the session is active", () => {
+  it("never renders the bootstrap form at /auth for an active session", () => {
+    // SSR note: <Navigate> is a no-op under StaticRouter, so a redirect
+    // renders empty — the assertions are "the auth page is NOT here". The
+    // real browser redirect is covered by the Playwright S0 flow.
     const html = renderAt("/auth", ACTIVE_SESSION);
     expect(html).not.toContain('data-auth-form="bootstrap"');
-    expect(html).toContain("data-projects-state");
+    expect(html).toBe("");
   });
 
   it("keeps /health public regardless of the session", () => {
@@ -75,8 +78,9 @@ describe("App routes (PKG-029)", () => {
     expect(renderAt("/health", ACTIVE_SESSION)).toContain("data-health-state");
   });
 
-  it("sends the root path to /projects (which gates on the session)", () => {
-    expect(renderAt("/", NO_SESSION)).not.toContain("data-projects-state");
-    expect(renderAt("/", ACTIVE_SESSION)).toContain("data-projects-state");
+  it("delegates the root path to the session-gated projects route", () => {
+    // Same SSR redirect semantics: "/" itself renders no product content.
+    expect(renderAt("/", NO_SESSION)).toBe("");
+    expect(renderAt("/", ACTIVE_SESSION)).toBe("");
   });
 });
