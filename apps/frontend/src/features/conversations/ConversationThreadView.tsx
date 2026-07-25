@@ -1,9 +1,6 @@
 import type { FormEvent } from "react";
 
-import type {
-  ComposerState,
-  ThreadState,
-} from "./conversations-view-model.js";
+import type { ComposerState, ThreadState } from "./conversations-view-model.js";
 import { messageAuthorLabel } from "./conversations-view-model.js";
 
 // Conversation thread view (PKG-102). Presentational: ConversationThreadPage
@@ -77,8 +74,8 @@ export function ConversationThreadView({
       <form data-composer="true" onSubmit={handleSubmit}>
         {composer.status === "failed" && (
           <p role="alert" data-send-failed="true" data-draft-preserved="true">
-            The message could not be sent. Your draft is preserved — retry
-            when the connection is back.
+            The message could not be sent. Your draft is preserved — retry when
+            the connection is back.
           </p>
         )}
         <label>

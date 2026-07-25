@@ -318,9 +318,9 @@ describe.runIf(FILE_URL)(
     it("PKG-102-AC3: pagination rebuilds the exact order, even across a backend restart", async () => {
       const db1 = createDatabase(FILE_URL!);
       const harness1 = await createHarness(db1, TOKEN_AC3);
-      let projectId: string = "";
-      let conversationId: string = "";
       const cookie = harness1.cookie;
+      let projectId: string;
+      let conversationId: string;
       try {
         projectId = await seedProject(db1, harness1.sessionId, "conv-ac3");
         conversationId = await createConversation(

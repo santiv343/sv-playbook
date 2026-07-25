@@ -517,9 +517,7 @@ export function createConversationsService(
       const hasMore = rows.length > limit;
       const messages = rows.slice(0, limit);
       const nextCursor =
-        messages.length > 0
-          ? messages[messages.length - 1]!.position
-          : null;
+        messages.length > 0 ? messages[messages.length - 1]!.position : null;
       return { messages, nextCursor, hasMore };
     },
   };

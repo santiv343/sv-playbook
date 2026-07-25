@@ -64,7 +64,9 @@ function toConversationView(conversation: ConversationRecord): Conversation {
   });
 }
 
-function toSummaryView(summary: ConversationSummaryRecord): ConversationSummary {
+function toSummaryView(
+  summary: ConversationSummaryRecord,
+): ConversationSummary {
   return {
     ...toConversationView(summary),
     messageCount: summary.messageCount,
@@ -192,53 +194,59 @@ export function createConversationsPlugin(
       });
     }
 
-    app.post("/api/projects/:projectId/conversations", async (request, reply) => {
-      if (!isOriginAllowed(request)) {
-        return sendOriginProblem(reply);
-      }
-      const session = await requireSession(request, reply);
-      if (!session) {
-        return reply;
-      }
-      const { projectId } = request.params as { projectId: string };
-      const parsed = createConversationRequestSchema.safeParse(request.body);
-      if (!parsed.success) {
-        return sendInvalidRequest(reply);
-      }
-      const created = await deps.service.createConversation({
-        projectId,
-        title: parsed.data.title,
-        createdBySessionId: session.sessionId,
-      });
-      if (!created.ok && created.reason === "project-not-found") {
-        return sendProblem(reply, {
-          type: PROJECTS_PROBLEM_TYPES.projectNotFound,
-          title: "Project not found",
-          status: 404,
-          observedAt: new Date().toISOString(),
+    app.post(
+      "/api/projects/:projectId/conversations",
+      async (request, reply) => {
+        if (!isOriginAllowed(request)) {
+          return sendOriginProblem(reply);
+        }
+        const session = await requireSession(request, reply);
+        if (!session) {
+          return reply;
+        }
+        const { projectId } = request.params as { projectId: string };
+        const parsed = createConversationRequestSchema.safeParse(request.body);
+        if (!parsed.success) {
+          return sendInvalidRequest(reply);
+        }
+        const created = await deps.service.createConversation({
+          projectId,
+          title: parsed.data.title,
+          createdBySessionId: session.sessionId,
         });
-      }
-      if (!created.ok) {
-        return sendInvalidRequest(reply);
-      }
-      const body: CreateConversationResponse = {
-        conversation: toConversationView(created.conversation),
-      };
-      return reply.status(201).send(body);
-    });
+        if (!created.ok && created.reason === "project-not-found") {
+          return sendProblem(reply, {
+            type: PROJECTS_PROBLEM_TYPES.projectNotFound,
+            title: "Project not found",
+            status: 404,
+            observedAt: new Date().toISOString(),
+          });
+        }
+        if (!created.ok) {
+          return sendInvalidRequest(reply);
+        }
+        const body: CreateConversationResponse = {
+          conversation: toConversationView(created.conversation),
+        };
+        return reply.status(201).send(body);
+      },
+    );
 
-    app.get("/api/projects/:projectId/conversations", async (request, reply) => {
-      const session = await requireSession(request, reply);
-      if (!session) {
-        return reply;
-      }
-      const { projectId } = request.params as { projectId: string };
-      const conversations = await deps.service.listConversations(projectId);
-      const body: ListConversationsResponse = {
-        conversations: conversations.map(toSummaryView),
-      };
-      return reply.send(body);
-    });
+    app.get(
+      "/api/projects/:projectId/conversations",
+      async (request, reply) => {
+        const session = await requireSession(request, reply);
+        if (!session) {
+          return reply;
+        }
+        const { projectId } = request.params as { projectId: string };
+        const conversations = await deps.service.listConversations(projectId);
+        const body: ListConversationsResponse = {
+          conversations: conversations.map(toSummaryView),
+        };
+        return reply.send(body);
+      },
+    );
 
     app.get(
       "/api/projects/:projectId/conversations/:conversationId",
@@ -352,9 +360,7 @@ export function createConversationsPlugin(
         };
         // A deduplicated replay is 200 (nothing was created); the first
         // append is 201 (contract §11).
-        return reply
-          .status(appended.deduplicated ? 200 : 201)
-          .send(body);
+        return reply.status(appended.deduplicated ? 200 : 201).send(body);
       },
     );
   };

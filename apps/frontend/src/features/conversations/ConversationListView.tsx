@@ -45,14 +45,8 @@ export function ConversationListView({
       {view.kind === "ready" && (
         <ul>
           {view.conversations.map((conversation) => (
-            <li
-              key={conversation.id}
-              data-conversation-item={conversation.id}
-            >
-              <button
-                type="button"
-                onClick={() => onSelect(conversation.id)}
-              >
+            <li key={conversation.id} data-conversation-item={conversation.id}>
+              <button type="button" onClick={() => onSelect(conversation.id)}>
                 {conversation.title}
               </button>{" "}
               <span data-message-count={conversation.messageCount}>

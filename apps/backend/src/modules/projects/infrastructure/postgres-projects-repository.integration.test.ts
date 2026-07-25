@@ -98,8 +98,9 @@ describe.runIf(FILE_URL)(
       // TRUNCATE does not fire the append-only row trigger (it is not an
       // application write path); it is the test-only cleanup. The authority
       // tables (PKG-100, migration 030) hold FKs into projects, so Postgres
-      // requires them in the same truncate.
-      await sql`TRUNCATE projects, intent_versions, app_events, delegation_grants, human_proposals`.execute(
+      // requires them in the same truncate; CASCADE covers the PKG-102
+      // conversations tables that also reference projects.
+      await sql`TRUNCATE projects, intent_versions, app_events, delegation_grants, human_proposals CASCADE`.execute(
         db,
       );
     });

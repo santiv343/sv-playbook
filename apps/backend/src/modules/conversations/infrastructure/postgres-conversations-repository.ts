@@ -1,5 +1,5 @@
 import type { ContextSourceRef } from "@sv-playbook/contracts/conversations";
-import { sql } from "kysely";
+import { sql, type Selectable } from "kysely";
 
 import type { Database } from "../../../platform/postgres/connection.js";
 import {
@@ -7,7 +7,6 @@ import {
   type ConversationRecord,
   type ConversationsRepository,
   type MessageRecord,
-  type NewMessageRecord,
 } from "../application/conversations-service.js";
 import type {
   ConversationMessagesTable,
@@ -33,7 +32,7 @@ function toConversation(row: ConversationsTable): ConversationRecord {
   };
 }
 
-function toMessage(row: ConversationMessagesTable): MessageRecord {
+function toMessage(row: Selectable<ConversationMessagesTable>): MessageRecord {
   return {
     id: row.id,
     conversationId: row.conversation_id,
@@ -114,9 +113,7 @@ export function createPostgresConversationsRepository(
         ])
         .select((eb) => [
           eb.fn.count("conversation_messages.id").as("message_count"),
-          eb.fn
-            .max("conversation_messages.created_at")
-            .as("last_message_at"),
+          eb.fn.max("conversation_messages.created_at").as("last_message_at"),
         ])
         .where("conversations.project_id", "=", projectId)
         .groupBy("conversations.id")
