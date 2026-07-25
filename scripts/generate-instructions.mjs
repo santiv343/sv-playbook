@@ -17,6 +17,20 @@ const write = process.argv.includes("--write");
 
 const SOURCES = ["content/principles.md", "content/taste/human.md"];
 const MIRRORS = ["AGENTS.md", "CLAUDE.md"];
+const INSTANCE_CONFIG = "config/instance.json";
+
+function readTier() {
+  // PRINCIPLE-011: the tier lives exactly once, in config/instance.json
+  // (implementation contract §2). The mirror derives it; it never restates it.
+  const config = JSON.parse(
+    fs.readFileSync(path.join(root, INSTANCE_CONFIG), "utf8"),
+  );
+  if (typeof config.tier !== "string" || config.tier.length === 0) {
+    console.error(`ERROR ${INSTANCE_CONFIG}: missing string "tier"`);
+    process.exit(1);
+  }
+  return config.tier;
+}
 
 function readSource(relativePath) {
   const text = fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -30,13 +44,14 @@ function normalize(value) {
 
 function render() {
   const [principles, humanJudgment] = SOURCES.map(readSource);
+  const tier = readTier();
   return [
     "# sv-playbook — Cold Start",
     "",
     "You are an AI agent working in the sv-playbook target repository.",
     "Read this first; everything else is on demand from the authorities below.",
     "",
-    "Tier: TIER-2",
+    `Tier: ${tier}`,
     "Verify: npm run verify",
     "",
     "## Authorities",

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { App } from "./App";
+
 describe("frontend scaffold", () => {
-  it("has an app shell placeholder", () => {
-    expect(true).toBe(true);
+  it("loads the app shell entrypoint", () => {
+    expect(typeof App).toBe("function");
   });
 });

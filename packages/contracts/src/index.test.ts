@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import * as entrypoint from "./index.js";
+
 describe("contracts scaffold", () => {
-  it("declares no domain contracts yet", () => {
-    expect(true).toBe(true);
+  it("loads the contracts entrypoint", () => {
+    expect(entrypoint).toBeDefined();
   });
 });

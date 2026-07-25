@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import * as entrypoint from "./index.js";
+
 describe("backend scaffold", () => {
-  it("has a composition root placeholder", () => {
-    expect(true).toBe(true);
+  it("loads the composition root entrypoint", () => {
+    expect(entrypoint).toBeDefined();
   });
 });
