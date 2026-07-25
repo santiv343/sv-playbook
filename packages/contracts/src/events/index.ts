@@ -9,11 +9,45 @@ import { z } from "zod";
 export const appEventSchema = z.object({
   sequence: z.number().int().positive(),
   eventId: z.uuid(),
-  eventType: z.string().min(1),
+  eventType: z
+    .string()
+    .min(1)
+    .refine((value) => !hasControlCharacter(value), {
+      message: "event type must not contain control characters",
+    }),
   occurredAt: z.iso.datetime(),
   payload: z.record(z.string(), z.unknown()),
 });
 export type AppEvent = z.infer<typeof appEventSchema>;
+
+// The event type is interpolated raw into the SSE frame (`event: <type>`).
+// A control character (CR/LF above all) would let a writer forge extra
+// id:/event:/data: lines on the wire — the same injection class the payload
+// allowlist closes. The write path rejects control characters (C0 range and
+// DEL) before the event can persist.
+function hasControlCharacter(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+export class UnsafeEventTypeError extends Error {
+  readonly eventType: string;
+
+  constructor(eventType: string) {
+    super("unsafe event type: empty or contains control characters");
+    this.name = "UnsafeEventTypeError";
+    this.eventType = eventType;
+  }
+}
+
+export function assertSafeEventType(eventType: string): void {
+  if (eventType.length === 0 || hasControlCharacter(eventType)) {
+    throw new UnsafeEventTypeError(eventType);
+  }
+}
 
 // Problem type URNs emitted by the event stream endpoint. Authored once
 // here (the health PROBLEM_TYPES catalog belongs to PKG-010; the slice

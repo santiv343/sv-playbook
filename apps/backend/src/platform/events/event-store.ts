@@ -1,5 +1,6 @@
 import {
   assertSafeEventPayload,
+  assertSafeEventType,
   type AppEvent,
 } from "@sv-playbook/contracts/events";
 import {
@@ -49,6 +50,9 @@ function toAppEvent(row: {
   payload: unknown;
 }): AppEvent {
   return {
+    // pg returns int8 as string. Number() is exact up to 2^53-1 events
+    // (~285 million years at 1000 events/second); declared as a residual
+    // risk in the PKG-022 receipt, not a v1 concern.
     sequence: Number(row.sequence),
     eventId: row.event_id,
     eventType: row.event_type,
@@ -57,13 +61,29 @@ function toAppEvent(row: {
   };
 }
 
-// Inserts one event. The payload allowlist is enforced here, on the write
-// path: a forbidden field throws UnsafeEventPayloadError, which aborts any
-// enclosing transaction (mutation and event roll back together).
-export async function insertAppEvent(
+// Transaction-scoped advisory lock that serializes event-stream writers.
+// Identity sequences are assigned at insert time, not commit time; without
+// this lock two concurrent transactions could commit out of sequence order
+// and a consumer reading `sequence > cursor` could skip an event forever.
+// Taking the lock before the mutation makes commit order match sequence
+// order, so a committed max sequence N implies every sequence <= N is
+// committed (the catch-up/live gap-freedom invariant).
+const APP_EVENTS_WRITER_LOCK_ID = sql`727022`;
+
+async function takeEventWriterLock(db: EventExecutor): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(${APP_EVENTS_WRITER_LOCK_ID})`.execute(
+    db,
+  );
+}
+
+async function insertAppEventLocked(
   db: EventExecutor,
   event: NewAppEvent,
 ): Promise<AppEvent> {
+  // Both guards run on the write path, inside the caller's transaction when
+  // there is one: a rejected event aborts it and rolls the mutation back
+  // with the event.
+  assertSafeEventType(event.eventType);
   assertSafeEventPayload(event.payload);
   const row = await db
     .insertInto("app_events")
@@ -75,6 +95,25 @@ export async function insertAppEvent(
     .returning(["sequence", "event_id", "event_type", "occurred_at", "payload"])
     .executeTakeFirstOrThrow();
   return toAppEvent(row);
+}
+
+// Inserts one event under the writer advisory lock. EVERY write path goes
+// through the lock — a bare insertAppEvent without it would silently break
+// the gapless invariant when composed with other statements (review D1/D2).
+// Given a bare database handle it opens its own transaction so the
+// transaction-scoped lock covers the insert.
+export async function insertAppEvent(
+  db: EventExecutor,
+  event: NewAppEvent,
+): Promise<AppEvent> {
+  if (db.isTransaction) {
+    await takeEventWriterLock(db);
+    return insertAppEventLocked(db, event);
+  }
+  return (db as EventDatabase).transaction().execute(async (trx) => {
+    await takeEventWriterLock(trx);
+    return insertAppEventLocked(trx, event);
+  });
 }
 
 export async function listAppEventsAfter(
@@ -92,20 +131,11 @@ export async function listAppEventsAfter(
   return rows.map(toAppEvent);
 }
 
-// Transaction-scoped advisory lock that serializes event-stream writers.
-// Identity sequences are assigned at insert time, not commit time; without
-// this lock two concurrent transactions could commit out of sequence order
-// and a consumer reading `sequence > cursor` could skip an event forever.
-// Taking the lock before the mutation makes commit order match sequence
-// order, so a committed max sequence N implies every sequence <= N is
-// committed (the catch-up/live gap-freedom invariant).
-const APP_EVENTS_WRITER_LOCK_ID = sql`727022`;
-
 // The mutation+event transaction helper (PKG-022). The callback performs the
 // business mutation; the event is appended in the SAME transaction, after
-// the mutation, so both commit or both roll back. Payload validation happens
-// inside the transaction as well, so a rejected payload also rolls back the
-// mutation.
+// the mutation, so both commit or both roll back. Payload and event-type
+// validation happen inside the transaction as well, so a rejected event also
+// rolls back the mutation.
 //
 // The transaction is typed over AppEventsSchema only; the integration
 // package that merges app_events into the global DatabaseSchema decides how
@@ -117,11 +147,9 @@ export async function withMutationAndEvent<T>(
   mutate: (trx: Transaction<AppEventsSchema>) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
-    await sql`SELECT pg_advisory_xact_lock(${APP_EVENTS_WRITER_LOCK_ID})`.execute(
-      trx,
-    );
+    await takeEventWriterLock(trx);
     const result = await mutate(trx);
-    await insertAppEvent(trx, event);
+    await insertAppEventLocked(trx, event);
     return result;
   });
 }
