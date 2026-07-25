@@ -6,11 +6,11 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (RELEVO — post wave 6 integrada, wave 7 sin despachar)
+## Estado al 2026-07-25 (RELEVO — post wave 7 integrada, S1 cerrado, wave 8 sin despachar)
 
-**Último HEAD de `target-v2/integration`:** `df75c3a` (chore: PKG-104
-integrated; PKG-109 ready). **15/30 packages integrados.** Ver STATUS.md para
-el dato vivo.
+**Último HEAD de `target-v2/integration`:** `0fe5680` (chore: PKG-109
+integrated; S1 gate closed; PKG-200 ready). **16/30 packages integrados.**
+**S1 (Slice 1) cerrado.** Ver STATUS.md para el dato vivo.
 
 ### Wave 6 — INTEGRADA (PKG-103 + PKG-104, paralelo)
 
@@ -44,17 +44,39 @@ el dato vivo.
   schema-budget ni migrator (sin tablas nuevas en la wave). Verify verde
   con PG real en ambos SHAs rebasados antes de cada `merge --ff-only`.
 
-### Wave 7 — LISTA PARA DESPACHAR
+### Wave 7 — INTEGRADA (PKG-109, S1 gate)
 
-- **PKG-109** (S1 gate, blockers 100–104 ✓ todos integrados): integration
-  package del slice S1. Dueño de composition roots: registra los plugins
-  `createAuthorityPlugin`, `createJobsPlugin`, `createConversationsPlugin`,
-  el plugin MCP (`/mcp`) y el effect `agent-turn-v1` en el EffectRegistry;
-  wiring del worker loop; re-exports root de contracts (`agent-execution`,
-  `mcp`, y los que falten); route table S1; re-deriva rutas S0 de projects
-  desde el registry donde corresponda. Ver `PKG-109-s1-human-interface.md`.
-  Worktree por crear: `.worktrees/target-v2/pkg-109`, rama
-  `target-v2/pkg-109-s1`, base `df75c3a`.
+- **PKG-109** `340f245` (post-rebase): integration package del slice S1.
+  Compone: registra `createConversationsPlugin`, plugin MCP `/mcp` (comparte
+  el MISMO registry/service que HTTP), effect `agent-turn-v1` (OpenCode) en el
+  EffectRegistry único (junto a `noop-v1`); worker loop único preservado
+  (gate PKG-101-AC7 verde). `human-interface` role/config + context compiler
+  (sha256 real del pack project+intent+authority+conversation) +
+  `sendHumanInterfaceTurn` (orquesta ports existentes: append → compile →
+  grant → mint capability → createJob). Frontend: rutas de conversaciones +
+  thread↔jobs↔proposals. Schema budget 12 tablas. **Review independiente**
+  found 2 blocking: (a) bug cross-domain PRINCIPLE-016 — el contextDigest
+  real se computaba pero el `opencode-adapter` lo hardcodeaba
+  (`"pending-digest"`) → fix: adapter stores `spec.contextDigest` keyed por
+  effectKey, lo usa en `observe()` (cierra el residual declarado por PKG-103);
+  (b) HJ-009 — sin E2E live: ningún test spawnaba el binario real
+  (`sendHumanInterfaceTurn` probado sólo con fakes, AC5 "structurally
+  guaranteed") → fix: fixture live que spawnea el binario `opencode` real
+  (start/cancel/observe/probe) + integration test del pipeline completo con
+  PG real + restart recovery. Residual honesto: la model-inference
+  round-trip requiere provider auth (no configurado); el lifecycle del
+  binario live está VERIFIED. AC7 gate allowlist confirmado legítimo (texto
+  normativo del role, no gate-weakening). Aprobado re-review ronda 2.
+- **Integración:** rebase limpio (integration sólo avanzó STATUS.md).
+  Verify verde con PG real en el SHA rebasado, incluyendo el fixture
+  live-OpenCode (binario presente). **S1 cerrado.**
+
+### Wave 8 — LISTA PARA DESPACHAR
+
+- **PKG-200** (planning model, blocker 109 ✓): artifact `planning-cycle-v1`
+  (§14). Ver `PKG-200-planning-model.md`. Worktree por crear:
+  `.worktrees/target-v2/pkg-200`, rama `target-v2/pkg-200-planning`, base
+  `0fe5680`. Single-package wave.
 
 ### Lecciones de integración (waves 2 y 5)
 
