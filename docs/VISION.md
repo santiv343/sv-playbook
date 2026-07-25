@@ -1,9 +1,11 @@
 # Vision — what sv-playbook is and why it exists
 
-> The preserved source of the product's *why*. QUICKSTART.md is HOW you use and relieve the
-> roles; how-it-works.md is HOW the machine works; **this is WHY the machine is shaped the way
-> it is.** A PM (human or agent) reads this to inherit the product's mind. Nothing important
-> about the vision lives only in a chat or one person's memory (PRINCIPLE-003).
+> The preserved source of the product's *why*. The implementation contract
+> (`docs/superpowers/specs/architecture-2026-07-23/implementation-contract.md`) is WHAT the
+> target machine must be; the execution plan (`docs/superpowers/plans/target-v2/PLAN.md`) is
+> HOW it gets built; **this is WHY the machine is shaped the way it is.** A PM (human or
+> agent) reads this to inherit the product's mind. Nothing important about the vision lives
+> only in a chat or one person's memory (PRINCIPLE-003).
 
 ## The thesis
 

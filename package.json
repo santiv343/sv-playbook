@@ -1,44 +1,37 @@
 {
   "name": "sv-playbook",
-  "version": "0.1.0",
-  "description": "End-to-end methodology for agent-driven software development: a markdown constitution plus a verifier CLI.",
+  "version": "0.0.0",
+  "private": true,
+  "description": "sv-playbook target: human-delegated, runtime-choreographed agent delivery.",
   "license": "MIT",
   "type": "module",
-  "bin": {
-    "sv-playbook": "./bin/sv-playbook.js"
-  },
   "engines": {
     "node": ">=22.13.0"
   },
-  "files": [
-    "bin",
-    "dist",
-    "content",
-    "README.md",
-    "LICENSE"
+  "workspaces": [
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
-    "build": "node scripts/clean-dist.mjs && tsc && node scripts/copy-serve-assets.mjs && node scripts/stamp-build-digest.mjs",
-    "typecheck": "tsc --noEmit",
-    "lint": "npm run build && eslint . && node dist/check/source-policy-cli.js",
-    "test": "npm run build && node --test \"dist/**/*.test.js\"",
-    "test:quiet": "npm run build && node --test --test-reporter dot \"dist/**/*.test.js\"",
-    "verify": "npm run build && node scripts/bootstrap-context.mjs && node dist/verification/cli.js"
-  },
-  "dependencies": {
-    "ajv": "^8.20.0",
-    "ajv-formats": "^3.0.1",
-    "better-sqlite3": "^12.11.1",
-    "drizzle-orm": "^0.45.2",
-    "json-canonicalize": "^2.0.0",
-    "uuid": "^14.0.1"
+    "build": "npm run build --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "plan:check": "node docs/superpowers/plans/target-v2/generate-plan.mjs --check",
+    "instructions:check": "node scripts/generate-instructions.mjs --check",
+    "instructions:write": "node scripts/generate-instructions.mjs --write",
+    "verify": "npm run plan:check && npm run instructions:check && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.13",
-    "@types/node": "^22.10.0",
-    "eslint": "^9.18.0",
-    "eslint-plugin-sonarjs": "^4.1.0",
-    "typescript": "^5.7.0",
-    "typescript-eslint": "^8.20.0"
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.62.0",
+    "@types/node": "26.1.1",
+    "eslint": "10.8.0",
+    "prettier": "3.9.6",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.65.0",
+    "vitest": "4.1.10"
   }
 }

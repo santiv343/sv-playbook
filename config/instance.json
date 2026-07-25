@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "tier": "TIER-2",
+  "delivery": {
+    "maxConcurrent": 1,
+    "maxAttempts": 3
+  },
+  "agent": {
+    "noObservableProgressSeconds": 600
+  },
+  "integration": {
+    "strategy": "fast-forward-only"
+  }
+}

@@ -1,18 +1,16 @@
 node_modules/
-pnpm-lock.yaml
 dist/
+coverage/
+playwright-report/
+test-results/
 .svp/
-.svp-session-role
+.svp-session*
 .worktrees/
 .tmp/
 .tmp-*
-scripts/*
-!scripts/clean-dist.mjs
-!scripts/copy-serve-assets.mjs
-!scripts/stamp-build-digest.mjs
-!scripts/bootstrap-*.mjs
-!scripts/regenerate-context-content.mjs
 *.tgz
-
-# Superpowers scratch workspace
 .superpowers/
+
+# Target uses a single root package-lock.json (npm workspaces).
+pnpm-lock.yaml
+yarn.lock

@@ -1,9 +1,6 @@
-<!-- Authored source. Bootstrapped INTO context_items by
-     scripts/bootstrap-principles.mjs (markdown -> DB, not the reverse) —
-     edit this file directly, then run the bootstrap script and
-     `instructions --write` to propagate. (Corrected 2026-07-20: the
-     previous header claimed the opposite direction — see
-     docs/codebase-guide/findings.md F-009.) -->
+<!-- Authored source for the agent instruction mirrors. Edit this file
+     directly, then run `npm run instructions:write` to regenerate
+     AGENTS.md/CLAUDE.md (`scripts/generate-instructions.mjs`). -->
 
 # Principles
 

@@ -1,4 +1,6 @@
-<!-- GENERATED FROM context_items — DO NOT EDIT -->
+<!-- Authored source for the agent instruction mirrors. Edit this file
+     directly, then run `npm run instructions:write` to regenerate
+     AGENTS.md/CLAUDE.md (`scripts/generate-instructions.mjs`). -->
 
 # Human Judgment Profile
 
