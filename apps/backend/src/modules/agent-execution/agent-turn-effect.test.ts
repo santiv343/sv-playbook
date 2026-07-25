@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { AGENT_TURN_KIND } from "@sv-playbook/contracts/agent-execution";
+import {
+  AGENT_TURN_KIND,
+  agentTurnReceiptSchema,
+} from "@sv-playbook/contracts/agent-execution";
 import type {
   AgentTurnReceipt,
   RunSpec,
@@ -11,6 +14,10 @@ import {
   AGENT_TURN_TIMEOUT_MS,
 } from "./agent-turn-effect.js";
 import { FakeAgentExecutionPort } from "./fake-adapter.js";
+import type {
+  AgentExecutionPort,
+  AgentTurnObserveResult,
+} from "./agent-execution-port.js";
 
 const MIN_SPEC: RunSpec = {
   project: "proj-test",
@@ -149,5 +156,84 @@ describe("agent-turn-v1 effect definition", () => {
     await expect(
       createAgentTurnEffect(new FailingPort()).invoke(MIN_SPEC, INVOCATION),
     ).rejects.toThrow("agent turn failed");
+  });
+
+  // AC4 real-path: the engine stores effectKey from the effect's computeKey,
+  // passes it in invocation.effectKey — invoke MUST use that exact key so the
+  // marker path matches what probe() reads. This test proves the production
+  // path works end to end: compute → invoke (with stored key) → probe (with
+  // stored key) → completed.
+  it("PKG-103-AC4: invoke uses stored effectKey — probe finds the receipt (real engine path)", async () => {
+    // Capturing port that stores receipts on observe (like the real adapter's
+    // marker system) so probe can find them after invoke.
+    class RecordingPort implements AgentExecutionPort {
+      readonly receivedKeys: string[] = [];
+      private readonly store = new Map<string, AgentTurnReceipt>();
+
+      async start(_spec: RunSpec, effectKey: string) {
+        this.receivedKeys.push(effectKey);
+        return { sessionId: effectKey, turnId: `turn-${effectKey}` };
+      }
+
+      async observe(
+        sessionId: string,
+        turnId: string,
+      ): Promise<AgentTurnObserveResult> {
+        const receipt: AgentTurnReceipt = {
+          providerSessionId: sessionId,
+          providerTurnId: turnId,
+          contextDigest: "a".repeat(64),
+          structuredOutput: { completed: true },
+        };
+        this.store.set(sessionId, receipt);
+        return { state: "completed", receipt };
+      }
+
+      async cancel(_sessionId: string): Promise<void> {}
+      async probe(
+        effectKey: string,
+        _spec: RunSpec,
+      ): Promise<
+        | { readonly state: "not-started" }
+        | { readonly state: "completed"; readonly receipt: AgentTurnReceipt }
+        | { readonly state: "ambiguous"; readonly detail: string }
+      > {
+        const stored = this.store.get(effectKey);
+        if (stored) return { state: "completed", receipt: stored };
+        return { state: "not-started" };
+      }
+      reconcile(_effectKey: string, receipt: unknown): AgentTurnReceipt {
+        return agentTurnReceiptSchema.parse(receipt);
+      }
+    }
+
+    const port = new RecordingPort();
+    const effect = createAgentTurnEffect(port);
+
+    // Step 1 — engine computes the stored key during createJob
+    const storedKey = effect.effectKey(MIN_SPEC, {
+      jobId: "job-ac4-real",
+      stepSeq: 0,
+    });
+    expect(storedKey).toBe("agent-turn-v1:job-ac4-real:0");
+
+    // Step 2 — engine passes the stored key in invocation.effectKey
+    await effect.invoke(effect.prepare(MIN_SPEC), {
+      jobId: "job-ac4-real",
+      stepId: "step-uuid",
+      attempt: 1,
+      effectKey: storedKey,
+    });
+
+    // Step 3 — verify invoke passed the STORED key to start(), not a
+    // re-computed key from jobId+stepId (the cross-domain bug)
+    expect(port.receivedKeys).toContain(storedKey);
+    expect(port.receivedKeys).not.toContain("agent-turn-v1:job-ac4-real:step-uuid");
+
+    // Step 4 — probe with the stored key (as the engine does) returns
+    // completed because RecordingPort.observe stored the receipt under
+    // sessionId (which IS the effectKey)
+    const probeResult = await effect.probe(storedKey, MIN_SPEC);
+    expect(probeResult.state).toBe("completed");
   });
 });
