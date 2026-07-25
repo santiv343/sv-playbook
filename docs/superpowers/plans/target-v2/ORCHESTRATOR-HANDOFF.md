@@ -6,7 +6,23 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (post wave 4 — S0 COMPLETO)
+## Estado al 2026-07-25 (post wave 5)
+
+| PKG-100 | `5382bb1` | Authority registry + grants + human proposals. Aprobado ronda 1 (cadena de confirmación resistió 5 vectores de falsación). |
+| PKG-101 | `4d7c419` | Job engine + effect registry + worker loop único. Aprobado ronda 1. Follow-ups: ventana doble-invoke con worker vivo-particionado; `EffectInvocation` sin effectKey/stepSeq en invoke (para PKG-104); gate AC7 es string-matching. |
+| PKG-102 | `87f2913`+fix | Conversations. Aprobado ronda 1 (positions gapless sobrevivió falsación). En la integración se perdió el export root de `conversations` en la unión del rebase → restaurado con commit `integration: restore conversations root export`. |
+
+Integración wave 5: conflictos por unión resueltos en contracts package.json/index, app.ts + sus 2 tests, AppRoutes, connection.ts (DatabaseSchema), schema-budget snapshot, TRUNCATE del test de projects (ahora `... CASCADE` con tablas authority). Verify verde post-rebase en los 3 con PG real.
+
+### En curso / siguiente (post wave 5)
+
+- **Wave 6 = PKG-103 (opencode execution, blockers 101+102 ✓) + PKG-104
+  (mcp capabilities, blockers 100+101 ✓) en paralelo.** Worktrees por crear.
+  PKG-104 debe recoger el follow-up de PKG-101: `EffectInvocation` debería
+  incluir `effectKey`/`stepSeq` para idempotency hacia el exterior.
+- Wave 7 = PKG-109 (S1 gate, blockers 100-104). Wave 8 = PKG-200.
+
+## Estado anterior (post wave 4 — S0 COMPLETO)
 
 S0 (Slice 0) cerrado: recorrido frontend→backend→Postgres integrado, durable,
 sin agentes, con Playwright E2E verde. Slice gates: S0 ✅ (PKG-029).
