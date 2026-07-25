@@ -54,6 +54,19 @@ describe("App routes (PKG-029)", () => {
     expect(html).not.toContain("data-intent-view");
   });
 
+  it("redirects /proposals to auth without a session (PKG-100)", () => {
+    const html = renderAt("/proposals", NO_SESSION);
+    expect(html).not.toContain("data-proposals-state");
+    const detail = renderAt("/proposals/proposal-1", NO_SESSION);
+    expect(detail).not.toContain("data-proposal-detail-state");
+    expect(detail).not.toContain("data-proposal-detail");
+  });
+
+  it("serves the proposals inbox to a live session (PKG-100)", () => {
+    const html = renderAt("/proposals", ACTIVE_SESSION);
+    expect(html).toContain("data-proposals-state");
+  });
+
   it("serves the project detail route to a live session", () => {
     const html = renderAt("/projects/project-1", ACTIVE_SESSION);
     expect(html).toContain("data-project-detail-state");
