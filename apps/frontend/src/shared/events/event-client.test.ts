@@ -42,7 +42,9 @@ function emitAndStayOpen(...chunks: string[]): Producer {
 function emitThenError(error: Error, ...chunks: string[]): Producer {
   return (controller) => {
     for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
-    controller.error(error);
+    // Error on a later macrotask: erroring synchronously inside start()
+    // discards the queued chunks before the reader can consume them.
+    setTimeout(() => controller.error(error), 0);
   };
 }
 
