@@ -9,6 +9,7 @@
     "./authority": "./src/authority/index.ts",
     "./events": "./src/events/index.ts",
     "./health": "./src/health/index.ts",
+    "./jobs": "./src/jobs/index.ts",
     "./operations": "./src/operations/index.ts",
     "./projects": "./src/projects/index.ts"
   },

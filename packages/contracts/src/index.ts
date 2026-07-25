@@ -7,5 +7,6 @@ export * from "./auth/index.js";
 export * from "./authority/index.js";
 export * from "./events/index.js";
 export * from "./health/index.js";
+export * from "./jobs/index.js";
 export * from "./operations/index.js";
 export * from "./projects/index.js";
