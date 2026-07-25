@@ -101,9 +101,9 @@ describe.runIf(FILE_URL)("projects repository (integration, real Postgres)", () 
   });
 
   beforeEach(async () => {
-    await sql`DELETE FROM intent_versions`.execute(db);
-    await sql`DELETE FROM projects`.execute(db);
-    await sql`DELETE FROM app_events`.execute(db);
+    // TRUNCATE does not fire the append-only row trigger (it is not an
+    // application write path); it is the test-only cleanup.
+    await sql`TRUNCATE projects, intent_versions, app_events`.execute(db);
   });
 
   it("migration 020 creates projects and intent_versions with their constraints", async () => {
@@ -252,19 +252,37 @@ describe.runIf(FILE_URL)("projects repository (integration, real Postgres)", () 
     });
 
     // Two independent pools, two independent transactions, same expected
-    // version: a real Postgres row-lock race, not a mocked one.
+    // version: a real Postgres row-lock race, not a mocked one. Each racer
+    // mirrors the production flow: CAS the activation, then append its
+    // version row in the same transaction (the deferred FK requires it).
     const db2 = createDatabase(FILE_URL!);
     try {
       const repo = createPostgresProjectsRepository(asProjectsDb(db));
-      const race = async (handle: Database) =>
-        handle.transaction().execute(async (trx) =>
-          repo.activateIntentVersion(asProjectsTransaction(trx), {
+      const race = async (handle: Database, marker: string) =>
+        handle.transaction().execute(async (trx) => {
+          const exec = asProjectsTransaction(trx);
+          const won = await repo.activateIntentVersion(exec, {
             projectId: PROJECT_ID,
             expectedVersion: 1,
             newVersion: 2,
-          }),
-        );
-      const results = await Promise.all([race(db), race(db2)]);
+          });
+          if (!won) {
+            return false;
+          }
+          await repo.insertIntentVersion(exec, {
+            projectId: PROJECT_ID,
+            version: 2,
+            parentVersion: 1,
+            authorSessionId: SESSION,
+            digest: digestIntentPayload({ goal: marker }),
+            reason: `amend ${marker}`,
+            payload: { goal: marker },
+            createdAt: new Date(),
+          });
+          return true;
+        });
+      const results = await Promise.all([race(db, "a"), race(db2, "b")]);
+      // Exactly one winner.
       expect(results.sort()).toEqual([false, true]);
     } finally {
       await destroyDatabase(db2);
@@ -272,6 +290,7 @@ describe.runIf(FILE_URL)("projects repository (integration, real Postgres)", () 
 
     const repo = createPostgresProjectsRepository(asProjectsDb(db));
     expect((await repo.findProject(PROJECT_ID))?.activeIntentVersion).toBe(2);
+    expect(await repo.listIntentVersions(PROJECT_ID)).toHaveLength(2);
   });
 
   it("PKG-021-AC4: a new connection reads the same active version (durability)", async () => {

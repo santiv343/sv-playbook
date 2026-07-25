@@ -74,13 +74,16 @@ describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
       `.execute(db);
       const names = result.rows.map((r) => r.table_name);
       // app_events: PKG-022 (migration 012). human_sessions: PKG-020
-      // (identity, migration 010). kysely_*: migrator metadata, reported
-      // separately from the schema budget (contract §6).
+      // (identity, migration 010). intent_versions + projects: PKG-021
+      // (migration 020). kysely_*: migrator metadata, reported separately
+      // from the schema budget (contract §6).
       expect(names).toEqual([
         "app_events",
         "human_sessions",
+        "intent_versions",
         "kysely_migration",
         "kysely_migration_lock",
+        "projects",
       ]);
     } finally {
       await destroyDatabase(db);

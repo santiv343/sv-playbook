@@ -53,7 +53,14 @@ function adminUrl(serverUrl: string): string {
   return url.toString();
 }
 
-const BOOTSTRAP_TOKEN = "bootstrap-token-projects-enough-entropy-012345678";
+// One bootstrap token per test: a consumed one-use token is never
+// resurrected, and all tests share this file's database (same pattern as
+// the auth plugin integration test).
+const TOKEN_AC1 = "bootstrap-token-projects-ac1-enough-entropy-0123456";
+const TOKEN_AC2 = "bootstrap-token-projects-ac2-enough-entropy-0123456";
+const TOKEN_AC3 = "bootstrap-token-projects-ac3-enough-entropy-0123456";
+const TOKEN_AC4 = "bootstrap-token-projects-ac4-enough-entropy-0123456";
+const TOKEN_AC6 = "bootstrap-token-projects-ac6-enough-entropy-0123456";
 const ALLOWED_ORIGIN = "http://localhost:18080";
 const INTENT_V1 = { goal: "Ship the S0 slice", context: "local-first" };
 
@@ -62,13 +69,16 @@ interface BuiltApp {
   identity: ReturnType<typeof createIdentityService>;
 }
 
-async function createApp(db: Database): Promise<BuiltApp> {
+async function createApp(
+  db: Database,
+  bootstrapToken: string,
+): Promise<BuiltApp> {
   const identity = createIdentityService({
     repository: createPostgresIdentityRepository(asIdentityDb(db)),
     now: () => new Date(),
     sessionTtlMs: 3_600_000,
   });
-  await identity.provisionBootstrapToken(BOOTSTRAP_TOKEN);
+  await identity.provisionBootstrapToken(bootstrapToken);
   const service = createProjectsService({
     repository: createPostgresProjectsRepository(asProjectsDb(db)),
     runner: createPostgresMutationRunner(db),
@@ -86,8 +96,9 @@ async function createApp(db: Database): Promise<BuiltApp> {
 
 async function redeemCookie(
   identity: ReturnType<typeof createIdentityService>,
+  bootstrapToken: string,
 ): Promise<string> {
-  const redeemed = await identity.redeemBootstrapToken(BOOTSTRAP_TOKEN);
+  const redeemed = await identity.redeemBootstrapToken(bootstrapToken);
   if (!redeemed.ok) throw new Error("bootstrap redemption failed");
   return `${SESSION_COOKIE_NAME}=${redeemed.sessionToken}`;
 }
@@ -119,9 +130,9 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC1: create persists project + intent v1 + ProjectCreated atomically", async () => {
       const db = createDatabase(FILE_URL!);
-      const { app, identity } = await createApp(db);
+      const { app, identity } = await createApp(db, TOKEN_AC1);
       try {
-        const cookie = await redeemCookie(identity);
+        const cookie = await redeemCookie(identity, TOKEN_AC1);
         const created = await app.inject({
           method: "POST",
           url: "/api/projects",
@@ -161,9 +172,9 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC2: two concurrent amendments over HTTP — exactly one wins", async () => {
       const db = createDatabase(FILE_URL!);
-      const { app, identity } = await createApp(db);
+      const { app, identity } = await createApp(db, TOKEN_AC2);
       try {
-        const cookie = await redeemCookie(identity);
+        const cookie = await redeemCookie(identity, TOKEN_AC2);
         const created = await app.inject({
           method: "POST",
           url: "/api/projects",
@@ -200,8 +211,9 @@ describe.runIf(FILE_URL)(
 
         const counts = await sql<{ intents: number; events: number }>`
           SELECT
-            (SELECT count(*)::int FROM intent_versions) AS intents,
-            (SELECT count(*)::int FROM app_events WHERE event_type = 'IntentAmended') AS events
+            (SELECT count(*)::int FROM intent_versions WHERE project_id = ${projectId}) AS intents,
+            (SELECT count(*)::int FROM app_events
+             WHERE event_type = 'IntentAmended' AND payload->>'projectId' = ${projectId}) AS events
         `.execute(db);
         expect(counts.rows[0]).toEqual({ intents: 2, events: 1 });
 
@@ -219,9 +231,9 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC3: history is append-only and every digest reproduces from its payload", async () => {
       const db = createDatabase(FILE_URL!);
-      const { app, identity } = await createApp(db);
+      const { app, identity } = await createApp(db, TOKEN_AC3);
       try {
-        const cookie = await redeemCookie(identity);
+        const cookie = await redeemCookie(identity, TOKEN_AC3);
         const created = await app.inject({
           method: "POST",
           url: "/api/projects",
@@ -276,12 +288,12 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC4: a restarted backend resumes the same active version", async () => {
       const db1 = createDatabase(FILE_URL!);
-      const { app: app1, identity: identity1 } = await createApp(db1);
+      const { app: app1, identity: identity1 } = await createApp(db1, TOKEN_AC4);
       let cookie: string;
       let projectId: string;
       let digestV1: string;
       try {
-        cookie = await redeemCookie(identity1);
+        cookie = await redeemCookie(identity1, TOKEN_AC4);
         const created = await app1.inject({
           method: "POST",
           url: "/api/projects",
@@ -301,7 +313,7 @@ describe.runIf(FILE_URL)(
 
       // Second "process": new pool, new Fastify instance, same database.
       const db2 = createDatabase(FILE_URL!);
-      const { app: app2 } = await createApp(db2);
+      const { app: app2 } = await createApp(db2, TOKEN_AC4);
       try {
         const resumed = await app2.inject({
           method: "GET",
@@ -323,9 +335,9 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC6: another/invalid/revoked human session gets no access", async () => {
       const db = createDatabase(FILE_URL!);
-      const { app, identity } = await createApp(db);
+      const { app, identity } = await createApp(db, TOKEN_AC6);
       try {
-        const cookie = await redeemCookie(identity);
+        const cookie = await redeemCookie(identity, TOKEN_AC6);
 
         // No credentials at all.
         const anonymous = await app.inject({
