@@ -6,31 +6,55 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (RELEVO — post wave 5 integrada, wave 6 sin despachar)
+## Estado al 2026-07-25 (RELEVO — post wave 6 integrada, wave 7 sin despachar)
 
-**Último HEAD de `target-v2/integration`:** `0b4c90e` (chore: handoff post
-wave 5). 13/30 packages integrados. Ver STATUS.md para el dato vivo.
+**Último HEAD de `target-v2/integration`:** `df75c3a` (chore: PKG-104
+integrated; PKG-109 ready). **15/30 packages integrados.** Ver STATUS.md para
+el dato vivo.
 
-### Wave 6 — LISTA PARA DESPACHAR (worktrees ya creados, implementadores NO despachados)
+### Wave 6 — INTEGRADA (PKG-103 + PKG-104, paralelo)
 
-- `.worktrees/target-v2/pkg-103`, rama `target-v2/pkg-103-opencode`, base `0b4c90e`.
-- `.worktrees/target-v2/pkg-104`, rama `target-v2/pkg-104-mcp`, base `0b4c90e`.
-- Ambos `ready` en STATUS.md. Scopes disjuntos → paralelizar.
-- El dispatch falló DOS veces por 403 de cuota del provider. Reintentar.
-- Notas para los briefs (el patrón completo está abajo en "Protocolo"):
-  - **PKG-103** (blockers 101+102 ✓): `AgentExecutionPort` + adapter OpenCode,
-    effect `agent-turn-v1` en el registry de PKG-101 por ports públicos, sin
-    tabla nueva, sin workspace/Git. Verificar si el binario `opencode` existe;
-    el live fixture puede quedar gated a su presencia, fake contract suite
-    obligatoria. Registrar efecto = seam exportado (composition root es del
-    integrador/PKG-109).
-  - **PKG-104** (blockers 100+101 ✓): `/mcp` Streamable HTTP derivado del
-    MISMO Operation Registry de PKG-100; capability firmada (jose) stateless,
-    revocación por grant/attempt state, sin tabla de tokens; MCP nunca toca
-    repositories (gate mecanizado AC6). Debe recoger el follow-up de PKG-101:
-    `EffectInvocation` debería incluir `effectKey`/`stepSeq` para idempotency
-    hacia el exterior en `invoke` — si toca internals de jobs, seam mínimo
-    declarado o follow-up explícito.
+- **PKG-103** `8e44fbb` (post-rebase): `AgentExecutionPort` + fake/OpenCode
+  adapters, effect `agent-turn-v1` en el registry de PKG-101. Binario
+  `opencode` v1.18.5 presente — live fixture corre gated a su presencia; fake
+  contract suite obligatoria. Sin tabla nueva, sin workspace/Git. **Review
+  independiente** encontró un bug blocking de AC4 (cross-domain, PRINCIPLE-016):
+  `invoke()` computed el effectKey desde `stepId` (UUID) mientras `probe()` leía
+  el `effect_key` stored (stepSeq-based) → probe siempre `not-started` →
+  turno duplicado tras crash. Fix: invoke usa `invocation.effectKey` (seam
+  aditivo `effectKey?: string` en `EffectInvocation` + call site en
+  `job-engine.ts`), single-source `computeAgentTurnEffectKey`, test real-path.
+  AC3 (cancel) honestamente scoped: AbortController en Windows es residual
+  declarado (no process-group kill). 290/290 backend con PG, 0 skipped. El
+  seam `effectKey` aterrizó aquí (no en PKG-104) — es el landing del follow-up
+  de PKG-101. Aprobado en re-review ronda 2.
+- **PKG-104** `251cbc0` (post-rebase): `/mcp` Streamable HTTP derivado del
+  MISMO `OperationRegistry` (describeAll); capability firmada (jose HS256)
+  stateless; revocación LIVE vía `executeOperation` (grant-invalid → JSON-RPC
+  tool error, HTTP 200; sólo JWT/transport → HTTP 403); sin tabla de tokens;
+  gate AC6 per-import (negative case). Review independiente: APPROVED con
+  observaciones; el orquestador escaló dos a changes-requested por ser gaps
+  de contrato explícito: (1) test de igualdad estructural cross-transport
+  AC1/§10 (no sólo IDs — authority/schema/policy), (2) gate AC6 per-import
+  (cierra la clase de falso-negativo). Ambos fixeados. Aprobado ronda 2.
+- **Integración:** rebases limpios. El único seam compartido fue
+  `packages/contracts/package.json` (subpaths `./agent-execution` +
+  `./mcp`); git auto-mergió las inserciones distintas (unión alfabética,
+  sin pérdida). Ningún package tocó composition roots, connection.ts,
+  schema-budget ni migrator (sin tablas nuevas en la wave). Verify verde
+  con PG real en ambos SHAs rebasados antes de cada `merge --ff-only`.
+
+### Wave 7 — LISTA PARA DESPACHAR
+
+- **PKG-109** (S1 gate, blockers 100–104 ✓ todos integrados): integration
+  package del slice S1. Dueño de composition roots: registra los plugins
+  `createAuthorityPlugin`, `createJobsPlugin`, `createConversationsPlugin`,
+  el plugin MCP (`/mcp`) y el effect `agent-turn-v1` en el EffectRegistry;
+  wiring del worker loop; re-exports root de contracts (`agent-execution`,
+  `mcp`, y los que falten); route table S1; re-deriva rutas S0 de projects
+  desde el registry donde corresponda. Ver `PKG-109-s1-human-interface.md`.
+  Worktree por crear: `.worktrees/target-v2/pkg-109`, rama
+  `target-v2/pkg-109-s1`, base `df75c3a`.
 
 ### Lecciones de integración (waves 2 y 5)
 
@@ -80,6 +104,11 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 | PKG-102 | `87f2913`+fix | Conversations. Aprobado ronda 1 (positions gapless sobrevivió falsación). En la integración se perdió el export root de `conversations` en la unión del rebase → restaurado con commit `integration: restore conversations root export`. |
 
 Integración wave 5: conflictos por unión resueltos en contracts package.json/index, app.ts + sus 2 tests, AppRoutes, connection.ts (DatabaseSchema), schema-budget snapshot, TRUNCATE del test de projects (ahora `... CASCADE` con tablas authority). Verify verde post-rebase en los 3 con PG real.
+
+| PKG-103 | `8e44fbb` | OpenCode agent-turn effect. CHANGES-REQUESTED ronda 1 (bug AC4 cross-domain: invoke vs probe effectKey). Fix: seam `effectKey` aditivo + single-source key + test real-path. Aprobado ronda 2. |
+| PKG-104 | `251cbc0` | MCP Streamable HTTP + signed capabilities. APPROVED ronda 1 con observaciones; orquestador escaló 2 (AC1 estructural §10, AC6 gate per-import) → fixeados. Aprobado ronda 2. |
+
+Integración wave 6: rebases limpios; seam compartido sólo `contracts/package.json` (git auto-mergeó las dos subpaths distintas, unión alfabética sin pérdida). Sin tablas nuevas en la wave → sin tocar connection.ts/schema-budget/migrator. Verify verde con PG real en ambos SHAs rebasados.
 
 ### En curso / siguiente (post wave 5)
 
