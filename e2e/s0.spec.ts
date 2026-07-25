@@ -99,19 +99,23 @@ async function readSseEvents(options: {
   const deadline = Date.now() + (options.timeoutMs ?? 20_000);
   const drainMs = options.drainMs ?? 2000;
 
+  // Single read loop: racing reader.read() against a timeout would orphan
+  // the losing read, and the next frame would resolve THAT orphaned promise
+  // and be swallowed. The deadline/drain is enforced by aborting the
+  // stream, which rejects the pending read deterministically.
+  const watchdog = setInterval(() => {
+    const enough =
+      events.length >= options.stopAfter && Date.now() - lastEventAt >= drainMs;
+    if (enough || Date.now() > deadline) {
+      controller.abort();
+    }
+  }, 100);
+
   try {
     for (;;) {
-      const enough =
-        events.length >= options.stopAfter &&
-        Date.now() - lastEventAt >= drainMs;
-      if (enough || Date.now() > deadline) break;
-      const chunk = await Promise.race([
-        reader.read(),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
-      ]);
-      if (chunk === null) continue;
-      if (chunk.done) break;
-      buffer += decoder.decode(chunk.value, { stream: true });
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
       const frames = buffer.split("\n\n");
       buffer = frames.pop() ?? "";
       for (const frame of frames) {
@@ -124,7 +128,10 @@ async function readSseEvents(options: {
         }
       }
     }
+  } catch {
+    // Aborted by the watchdog: the expected termination path.
   } finally {
+    clearInterval(watchdog);
     controller.abort();
   }
   return events;
