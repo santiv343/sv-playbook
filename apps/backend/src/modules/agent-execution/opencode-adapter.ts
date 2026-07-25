@@ -89,14 +89,21 @@ export class OpenCodeAgentExecutionPort implements AgentExecutionPort {
     });
 
     const abort = new AbortController();
+    // Use single-string command on Windows (opencode may be a .cmd file).
+    // Non-Windows: spawn the binary directly with args array.
+    const isWin = process.platform === "win32";
+    const escapedMessage = message.replace(/"/g, '\\"');
+    const cmd = isWin
+      ? `"${this.opencodeBinary}" run --format json "${escapedMessage}"`
+      : this.opencodeBinary;
     const child = spawn(
-      this.opencodeBinary,
-      ["run", "--format", "json", message],
+      cmd,
+      isWin ? [] : ["run", "--format", "json", message],
       {
         env: env as NodeJS.ProcessEnv,
         signal: abort.signal,
         stdio: ["pipe", "pipe", "pipe"],
-        shell: process.platform === "win32",
+        shell: isWin,
       },
     );
 

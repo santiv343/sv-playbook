@@ -189,9 +189,15 @@ describe("agent-turn-v1 effect definition", () => {
         return { state: "completed", receipt };
       }
 
-      async cancel(_sessionId: string): Promise<void> {}
+      async cancel(
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        _sessionId: string,
+      ): Promise<void> {
+        /* interface requirement */
+      }
       async probe(
         effectKey: string,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         _spec: RunSpec,
       ): Promise<
         | { readonly state: "not-started" }
@@ -228,7 +234,9 @@ describe("agent-turn-v1 effect definition", () => {
     // Step 3 — verify invoke passed the STORED key to start(), not a
     // re-computed key from jobId+stepId (the cross-domain bug)
     expect(port.receivedKeys).toContain(storedKey);
-    expect(port.receivedKeys).not.toContain("agent-turn-v1:job-ac4-real:step-uuid");
+    expect(port.receivedKeys).not.toContain(
+      "agent-turn-v1:job-ac4-real:step-uuid",
+    );
 
     // Step 4 — probe with the stored key (as the engine does) returns
     // completed because RecordingPort.observe stored the receipt under

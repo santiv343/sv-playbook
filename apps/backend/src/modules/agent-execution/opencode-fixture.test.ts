@@ -9,10 +9,6 @@ import type { RunSpec } from "@sv-playbook/contracts/agent-execution";
 
 import { OpenCodeAgentExecutionPort } from "./opencode-adapter.js";
 
-// Live OpenCode acceptance fixture, GATED on the opencode binary being
-// present. When absent, the test is SKIPPED (not failed), so `verify`
-// is green without it. The fake contract suite is the primary gate.
-
 const MIN_SPEC: RunSpec = {
   project: "proj-fixture",
   conversation: "conv-fixture",
@@ -52,9 +48,35 @@ describe("OpenCode live fixture (gated on binary presence)", () => {
     },
   );
 
+  // AC3: cancel sends AbortController.signal and removes the process from
+  // the internal tracker. On non-Windows, the OS delivers SIGTERM to the
+  // process group; on Windows, AbortController.kill() terminates the single
+  // child process (no process-group kill — documented v1 limitation).
+  runIf(
+    "PKG-103-AC3: cancel removes the process from the tracker and aborts",
+    async () => {
+      const port = new OpenCodeAgentExecutionPort({ opencodeBinary: binary! });
+      await port.start(MIN_SPEC, "ac3-tracker-test");
+
+      // start() registered the process in the internal map
+      const tracker = (port as unknown as { processes: Map<string, unknown> })
+        .processes;
+      expect(tracker.has("ac3-tracker-test")).toBe(true);
+
+      // cancel() signals abort and removes the entry
+      await port.cancel("ac3-tracker-test");
+      expect(tracker.has("ac3-tracker-test")).toBe(false);
+
+      // Second cancel is idempotent (already removed)
+      await expect(port.cancel("ac3-tracker-test")).resolves.toBeUndefined();
+
+      port.cleanup();
+    },
+  );
+
   runIf(
     "PKG-103-AC4: crash recovery via probe markers — completed marker found",
-    () => {
+    async () => {
       const markerDir = mkdtempSync(join(tmpdir(), "svp-ac4-"));
       const port = new OpenCodeAgentExecutionPort({
         opencodeBinary: binary!,
@@ -66,7 +88,6 @@ describe("OpenCode live fixture (gated on binary presence)", () => {
         `${effectKey.replace(/[^a-zA-Z0-9_-]/g, "_")}.json`,
       );
 
-      // Simulate a completed turn by writing a marker (as observe would do)
       const receipt = {
         providerSessionId: effectKey,
         providerTurnId: `turn-${effectKey}`,
@@ -75,17 +96,13 @@ describe("OpenCode live fixture (gated on binary presence)", () => {
       };
       writeFileSync(markerPath, JSON.stringify(receipt), "utf8");
 
-      // Probe should find the marker and return completed
-      const probeResult = port.probe(effectKey, MIN_SPEC);
-      // Probe is async but resolves immediately since it reads a file
-      probeResult.then((result) => {
-        expect(result.state).toBe("completed");
-        if (result.state === "completed") {
-          expect(result.receipt.structuredOutput).toEqual({
-            result: "completed-pre-crash",
-          });
-        }
-      });
+      const probeResult = await port.probe(effectKey, MIN_SPEC);
+      expect(probeResult.state).toBe("completed");
+      if (probeResult.state === "completed") {
+        expect(probeResult.receipt.structuredOutput).toEqual({
+          result: "completed-pre-crash",
+        });
+      }
 
       port.cleanup();
     },
@@ -93,16 +110,15 @@ describe("OpenCode live fixture (gated on binary presence)", () => {
 
   runIf(
     "PKG-103-AC4: crash recovery — no marker means not-started (no duplicate)",
-    () => {
+    async () => {
       const markerDir = mkdtempSync(join(tmpdir(), "svp-ac4b-"));
       const port = new OpenCodeAgentExecutionPort({
         opencodeBinary: binary!,
         markerDir,
       });
 
-      port.probe("never-invoked-key", MIN_SPEC).then((result) => {
-        expect(result.state).toBe("not-started");
-      });
+      const probeResult = await port.probe("never-invoked-key", MIN_SPEC);
+      expect(probeResult.state).toBe("not-started");
 
       port.cleanup();
     },

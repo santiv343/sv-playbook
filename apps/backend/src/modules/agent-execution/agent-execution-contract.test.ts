@@ -7,10 +7,6 @@ import type {
   AgentTurnReceipt,
 } from "@sv-playbook/contracts/agent-execution";
 
-// Shared contract suite — every AgentExecutionPort adapter must pass these
-// assertions. The fake adapter runs first (primary gate, always enabled);
-// the OpenCode adapter runs the same suite (AC1) when the binary is present.
-
 const MIN_SPEC: RunSpec = {
   project: "proj-1",
   conversation: "conv-1",
@@ -25,7 +21,6 @@ function contractTests(
   label: string,
 ): void {
   describe(`${label} — AgentExecutionPort contract`, () => {
-    // AC1: both adapters satisfy the shared port contract
     it(`${label}: PKG-103-AC1 satisfies the AgentExecutionPort interface`, () => {
       const port = createPort();
       expect(port).toBeDefined();
@@ -36,7 +31,6 @@ function contractTests(
       expect(typeof port.reconcile).toBe("function");
     });
 
-    // AC2: provider session/turn/context digest land in the receipt
     it(`${label}: PKG-103-AC2 receipt carries provider session/turn/context digest`, async () => {
       const port = createPort();
       const effectKey = "test-effect-key";
@@ -51,14 +45,20 @@ function contractTests(
       }
     });
 
-    // AC3: cancel completes without error
-    it(`${label}: PKG-103-AC3 cancel completes without error`, async () => {
+    // AC3: cancel is callable and idempotent on the port interface. The
+    // adapter-level guarantee varies by implementation:
+    //   - FakeAdapter: no-op (no process to kill), proves the interface contract
+    //   - OpenCodeAdapter: sends AbortController.signal, removes from tracker;
+    //     process-group termination on Windows is a v1 limitation (documented
+    //     residual in the receipt). Full kill-tree guarantee is deferred.
+    it(`${label}: PKG-103-AC3 cancel is callable and idempotent`, async () => {
       const port = createPort();
       const handle = await port.start(MIN_SPEC, "cancel-test");
       await expect(port.cancel(handle.sessionId)).resolves.toBeUndefined();
+      // Second cancel must not throw (idempotent)
+      await expect(port.cancel(handle.sessionId)).resolves.toBeUndefined();
     });
 
-    // AC5: unavailable/unknown never becomes success
     it(`${label}: PKG-103-AC5 unknown effectKey returns not-started, never success`, async () => {
       const port = createPort();
       const probe = await port.probe("nonexistent-key-" + Date.now(), MIN_SPEC);
@@ -66,7 +66,6 @@ function contractTests(
       expect(["not-started", "ambiguous"]).toContain(probe.state);
     });
 
-    // AC6: reconcile validates the receipt schema
     it(`${label}: PKG-103-AC6 reconcile validates receipt schema, rejecting bad data`, () => {
       const port = createPort();
       const valid: AgentTurnReceipt = {
@@ -76,12 +75,10 @@ function contractTests(
         structuredOutput: { ok: true },
       };
       expect(() => port.reconcile("key", valid)).not.toThrow();
-
       expect(() => port.reconcile("key", {})).toThrow();
       expect(() => port.reconcile("key", { providerSessionId: "" })).toThrow();
     });
   });
 }
 
-// Primary gate: the fake adapter always runs every contract assertion
 contractTests(() => new FakeAgentExecutionPort(), "FakeAdapter");
