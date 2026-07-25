@@ -494,9 +494,13 @@ describe.runIf(FILE_URL)(
         ]);
 
         // Events for the agent/tool turns carry kind provenance, no content.
+        // Scoped to THIS conversation: earlier tests in this file share the
+        // database and append their own MessageAppended events.
         const events = await sql<{ payload: Record<string, unknown> }>`
           SELECT payload FROM app_events
-          WHERE event_type = 'MessageAppended' ORDER BY sequence ASC
+          WHERE event_type = 'MessageAppended'
+            AND payload->>'conversationId' = ${conversationId}
+          ORDER BY sequence ASC
         `.execute(db);
         expect(events.rows.map((row) => row.payload["kind"])).toEqual([
           "human",

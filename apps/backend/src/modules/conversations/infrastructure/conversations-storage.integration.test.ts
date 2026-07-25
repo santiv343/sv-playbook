@@ -53,20 +53,24 @@ describe.runIf(FILE_URL)(
 
       // Seed the FK targets directly: this test proves STORAGE invariants, not
       // use cases (the use-case path is covered by the plugin integration
-      // test). One project, one conversation.
-      await sql`
-      INSERT INTO projects (id, name, created_at, active_intent_version)
-      VALUES (${PROJECT_ID}, 'storage', now(), 1)
-    `.execute(db);
-      await sql`
-      INSERT INTO intent_versions
-        (project_id, version, parent_version, author_session_id, digest, reason, payload, created_at)
-      VALUES (${PROJECT_ID}, 1, NULL, ${SESSION_ID}, ${"a".repeat(64)}, 'seed', '{}', now())
-    `.execute(db);
-      await sql`
-      INSERT INTO conversations (id, project_id, title, created_by_session_id, created_at)
-      VALUES (${CONVERSATION_ID}, ${PROJECT_ID}, 'storage thread', ${SESSION_ID}, now())
-    `.execute(db);
+      // test). One project, one conversation. The active-intent FK is
+      // DEFERRED, so the project and its intent v1 must land in ONE
+      // transaction (enforced at commit).
+      await db.transaction().execute(async (trx) => {
+        await sql`
+        INSERT INTO projects (id, name, created_at, active_intent_version)
+        VALUES (${PROJECT_ID}, 'storage', now(), 1)
+      `.execute(trx);
+        await sql`
+        INSERT INTO intent_versions
+          (project_id, version, parent_version, author_session_id, digest, reason, payload, created_at)
+        VALUES (${PROJECT_ID}, 1, NULL, ${SESSION_ID}, ${"a".repeat(64)}, 'seed', '{}', now())
+      `.execute(trx);
+        await sql`
+        INSERT INTO conversations (id, project_id, title, created_by_session_id, created_at)
+        VALUES (${CONVERSATION_ID}, ${PROJECT_ID}, 'storage thread', ${SESSION_ID}, now())
+      `.execute(trx);
+      });
     });
 
     afterAll(async () => {

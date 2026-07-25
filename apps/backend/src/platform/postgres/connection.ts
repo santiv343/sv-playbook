@@ -5,6 +5,10 @@ import type {
   DelegationGrantsTable,
   HumanProposalsTable,
 } from "../../modules/authority/infrastructure/authority-database.js";
+import type {
+  ConversationMessagesTable,
+  ConversationsTable,
+} from "../../modules/conversations/infrastructure/conversations-database.js";
 import type { HumanSessionsTable } from "../../modules/identity/infrastructure/identity-database.js";
 import type { JobsDatabaseSchema } from "../../modules/jobs/infrastructure/jobs-database.js";
 import type {
@@ -17,7 +21,8 @@ import type { AppEventsTable } from "../events/event-store.js";
 // is authored exactly once, in the module that owns the table; this schema
 // only references those shapes (PKG-029 merged the S0 tables — the former
 // asIdentityDb / asEventDatabase / asProjectsDatabase casts are gone;
-// PKG-101 added the jobs tables the same way).
+// PKG-101 added the jobs tables and PKG-102 the conversations tables the
+// same way).
 export interface DatabaseSchema extends JobsDatabaseSchema {
   human_sessions: HumanSessionsTable;
   app_events: AppEventsTable;
@@ -25,6 +30,8 @@ export interface DatabaseSchema extends JobsDatabaseSchema {
   intent_versions: IntentVersionsTable;
   delegation_grants: DelegationGrantsTable;
   human_proposals: HumanProposalsTable;
+  conversations: ConversationsTable;
+  conversation_messages: ConversationMessagesTable;
 }
 
 export type Database = Kysely<DatabaseSchema>;
