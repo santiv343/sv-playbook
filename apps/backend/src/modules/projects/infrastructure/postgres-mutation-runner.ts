@@ -3,7 +3,11 @@ import {
   withMutationAndEvent,
 } from "../../../platform/events/event-store.js";
 import type { Database } from "../../../platform/postgres/connection.js";
-import type { MutationRunner } from "../application/projects-service.js";
+import type {
+  MutationAndEvent,
+  MutationRunner,
+  ProjectsExecutor,
+} from "../application/projects-service.js";
 import { asProjectsTransaction } from "./projects-database.js";
 
 // Production mutation runner for the projects service (PKG-021): composes
@@ -12,11 +16,15 @@ import { asProjectsTransaction } from "./projects-database.js";
 // lock, with the payload allowlist enforced on the write path.
 export function createPostgresMutationRunner(db: Database): MutationRunner {
   const eventDb = asEventDatabase(db);
-  return {
-    async run<T>(event, mutate) {
-      return withMutationAndEvent(eventDb, event, async (trx) =>
-        mutate(asProjectsTransaction(trx)),
-      );
-    },
-  };
+
+  async function run<T>(
+    event: MutationAndEvent,
+    mutate: (exec: ProjectsExecutor) => Promise<T>,
+  ): Promise<T> {
+    return withMutationAndEvent(eventDb, event, async (trx) =>
+      mutate(asProjectsTransaction(trx)),
+    );
+  }
+
+  return { run };
 }

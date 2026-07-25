@@ -107,7 +107,7 @@ export const INITIAL_INTENT_REASON = "Project created";
 export interface CreateProjectInput {
   readonly name: string;
   readonly intent: IntentPayload;
-  readonly reason?: string;
+  readonly reason?: string | undefined;
   readonly authorSessionId: string;
 }
 
