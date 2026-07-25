@@ -102,9 +102,10 @@ function assertSafeValue(value: unknown, path: string): void {
         (entry) => normalized === entry || normalized.includes(entry),
       );
       if (forbidden !== undefined) {
-        const field = FORBIDDEN_EVENT_PAYLOAD_FIELDS[
-          NORMALIZED_FORBIDDEN.indexOf(forbidden)
-        ]!;
+        const field =
+          FORBIDDEN_EVENT_PAYLOAD_FIELDS[
+            NORMALIZED_FORBIDDEN.indexOf(forbidden)
+          ]!;
         throw new UnsafeEventPayloadError(
           field,
           `${path}.${key}`,

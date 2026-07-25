@@ -26,7 +26,7 @@ export interface AppEventsSchema {
 }
 
 export type EventDatabase = Kysely<AppEventsSchema>;
-type EventExecutor<DB extends AppEventsSchema> = Kysely<DB> | Transaction<DB>;
+type EventExecutor = Kysely<AppEventsSchema> | Transaction<AppEventsSchema>;
 
 // Until the integration package extends DatabaseSchema with app_events, the
 // global Database type does not know the table. This single, explicit cast
@@ -60,8 +60,8 @@ function toAppEvent(row: {
 // Inserts one event. The payload allowlist is enforced here, on the write
 // path: a forbidden field throws UnsafeEventPayloadError, which aborts any
 // enclosing transaction (mutation and event roll back together).
-export async function insertAppEvent<DB extends AppEventsSchema>(
-  db: EventExecutor<DB>,
+export async function insertAppEvent(
+  db: EventExecutor,
   event: NewAppEvent,
 ): Promise<AppEvent> {
   assertSafeEventPayload(event.payload);
@@ -77,8 +77,8 @@ export async function insertAppEvent<DB extends AppEventsSchema>(
   return toAppEvent(row);
 }
 
-export async function listAppEventsAfter<DB extends AppEventsSchema>(
-  db: EventExecutor<DB>,
+export async function listAppEventsAfter(
+  db: EventExecutor,
   afterSequence: number,
   limit: number,
 ): Promise<AppEvent[]> {
@@ -106,10 +106,15 @@ const APP_EVENTS_WRITER_LOCK_ID = sql`727022`;
 // the mutation, so both commit or both roll back. Payload validation happens
 // inside the transaction as well, so a rejected payload also rolls back the
 // mutation.
-export async function withMutationAndEvent<DB extends AppEventsSchema, T>(
-  db: Kysely<DB>,
+//
+// The transaction is typed over AppEventsSchema only; the integration
+// package that merges app_events into the global DatabaseSchema decides how
+// module mutations type their own tables inside the callback (raw sql works
+// regardless).
+export async function withMutationAndEvent<T>(
+  db: EventDatabase,
   event: NewAppEvent,
-  mutate: (trx: Transaction<DB>) => Promise<T>,
+  mutate: (trx: Transaction<AppEventsSchema>) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`SELECT pg_advisory_xact_lock(${APP_EVENTS_WRITER_LOCK_ID})`.execute(

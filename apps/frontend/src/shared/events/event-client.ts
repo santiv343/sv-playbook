@@ -13,11 +13,7 @@ import { appEventSchema, type AppEvent } from "@sv-playbook/contracts/events";
 // - keepalive comments are consumed and ignored: they never count as product
 //   progress (lastEventSequence/lastEventAt only move on real events).
 export type EventConnectionStatus =
-  | "connecting"
-  | "connected"
-  | "degraded"
-  | "unavailable"
-  | "closed";
+  "connecting" | "connected" | "degraded" | "unavailable" | "closed";
 
 export interface EventStreamBackoff {
   readonly initialMs: number;

@@ -20,8 +20,8 @@ export function EventConnectionStatusView({
   if (status === "degraded") {
     return (
       <output data-event-connection-state="degraded" role="alert">
-        Reconnecting to live updates… Last received sequence{" "}
-        {lastEventSequence}; new events resume from there.
+        Reconnecting to live updates… Last received sequence {lastEventSequence}
+        ; new events resume from there.
       </output>
     );
   }

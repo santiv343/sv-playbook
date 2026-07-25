@@ -6,10 +6,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { sendProblem } from "../http/problem.js";
 import type { HumanSessionAuthorizer } from "./authorizer.js";
-import {
-  listAppEventsAfter,
-  type EventDatabase,
-} from "./event-store.js";
+import { listAppEventsAfter, type EventDatabase } from "./event-store.js";
 
 export interface EventStreamRouteDeps {
   readonly db: EventDatabase;
