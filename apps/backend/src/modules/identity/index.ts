@@ -18,6 +18,7 @@ export type {
 } from "./infrastructure/identity-database.js";
 export {
   createAuthPlugin,
+  readSessionTokenFromCookieHeader,
   SESSION_COOKIE_NAME,
   type AuthPluginDeps,
 } from "./interface/auth-plugin.js";

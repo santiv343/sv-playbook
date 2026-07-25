@@ -7,7 +7,7 @@ import {
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buildApp } from "./app.js";
+import { buildApp, buildAppModules } from "./app.js";
 import type { Environment } from "./platform/config/environment.js";
 import { loadInstanceConfig } from "./platform/config/instance.js";
 import {
@@ -61,6 +61,10 @@ describe.runIf(FILE_URL)(
     it("is degraded before migrate and ready after migrate", async () => {
       const environment: Environment = Object.freeze({
         databaseUrl: FILE_URL!,
+        bootstrapToken: "app-integration-bootstrap-token-32-chars",
+        allowedOrigins: ["http://localhost:18080"],
+        secureCookies: false,
+        sessionTtlMs: 3_600_000,
         host: "127.0.0.1",
         port: 8080,
         configPath: "unused",
@@ -76,6 +80,13 @@ describe.runIf(FILE_URL)(
       expect(configResult.ok).toBe(true);
 
       const db = createDatabase(FILE_URL!);
+      const modules = buildAppModules(db, {
+        bootstrapToken: environment.bootstrapToken,
+        allowedOrigins: environment.allowedOrigins,
+        secureCookies: environment.secureCookies,
+        sessionTtlMs: environment.sessionTtlMs,
+        provisionRetryMs: 25,
+      });
       const { app, shutdown } = await buildApp({
         environment,
         configResult,
@@ -84,6 +95,7 @@ describe.runIf(FILE_URL)(
           migrationStatus: () => getMigrationStatus(db),
         },
         onShutdown: [],
+        modules,
       });
       try {
         const degraded = await app.inject({

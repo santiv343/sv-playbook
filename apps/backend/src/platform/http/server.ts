@@ -5,8 +5,14 @@ import {
   type HealthReadyResponse,
   type ProblemDetails,
 } from "@sv-playbook/contracts/health";
+import {
+  AUTH_PROBLEM_TYPES,
+  type AuthProblem,
+} from "@sv-playbook/contracts/auth";
 import Fastify, { type FastifyInstance } from "fastify";
 
+import type { HumanSessionAuthorizer } from "../../modules/identity/index.js";
+import { readSessionTokenFromCookieHeader } from "../../modules/identity/index.js";
 import type { Environment } from "../config/environment.js";
 import {
   redactedInstanceView,
@@ -27,6 +33,10 @@ export interface HttpServerDeps {
   environment: Environment;
   configResult: InstanceConfigResult;
   probes: ReadinessProbes;
+  // The real PKG-020 session authorizer (wired by the composition root,
+  // PKG-029). AC5: every S0 route requires a human session except the
+  // health surface and the bootstrap exchange.
+  sessionAuthorizer: HumanSessionAuthorizer;
 }
 
 async function computeReadiness(
@@ -125,7 +135,22 @@ export async function buildHttpServer(
   });
 
   // Read-only redacted view of the instance configuration (contract §2).
+  // Requires a live human session (AC5; only liveness/readiness and the
+  // bootstrap exchange are anonymous).
   app.get("/api/config", async (request, reply) => {
+    const authorized = await deps.sessionAuthorizer.authorizeSessionToken(
+      readSessionTokenFromCookieHeader(request.headers.cookie),
+    );
+    if (!authorized.ok) {
+      const problem: AuthProblem = {
+        type: AUTH_PROBLEM_TYPES.unauthenticated,
+        title: "Authentication required",
+        status: 401,
+        reason: authorized.reason,
+        observedAt: new Date().toISOString(),
+      };
+      return sendProblem(reply, problem);
+    }
     if (!deps.configResult.ok) {
       return sendProblem(reply, {
         type: PROBLEM_TYPES.configInvalid,

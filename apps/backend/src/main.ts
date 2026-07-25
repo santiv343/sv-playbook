@@ -1,4 +1,4 @@
-import { buildApp } from "./app.js";
+import { buildApp, buildAppModules } from "./app.js";
 import { loadEnvironment } from "./platform/config/environment.js";
 import { loadInstanceConfig } from "./platform/config/instance.js";
 import {
@@ -23,6 +23,12 @@ async function main(): Promise<void> {
 
   const configResult = await loadInstanceConfig(env.environment.configPath);
   const db = createDatabase(env.environment.databaseUrl);
+  const modules = buildAppModules(db, {
+    bootstrapToken: env.environment.bootstrapToken,
+    allowedOrigins: env.environment.allowedOrigins,
+    secureCookies: env.environment.secureCookies,
+    sessionTtlMs: env.environment.sessionTtlMs,
+  });
 
   const { app, shutdown } = await buildApp({
     environment: env.environment,
@@ -32,6 +38,7 @@ async function main(): Promise<void> {
       migrationStatus: () => getMigrationStatus(db),
     },
     onShutdown: [() => destroyDatabase(db)],
+    modules,
   });
 
   if (!configResult.ok) {

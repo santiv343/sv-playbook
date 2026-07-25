@@ -17,7 +17,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
 import { sendProblem } from "../../../platform/http/problem.js";
 import {
-  SESSION_COOKIE_NAME,
+  readSessionTokenFromCookieHeader,
   type HumanSessionAuthorizer,
 } from "../../identity/index.js";
 import type {
@@ -79,20 +79,9 @@ function sendAuthProblem(
 }
 
 function readSessionToken(request: FastifyRequest): string | undefined {
-  // Session-cookie parsing, local to this plugin: the auth plugin owns its
-  // own copy privately. PKG-029 should extract a shared helper when it wires
-  // the composition root (declared seam, same class as the schema casts).
-  const header = request.headers.cookie;
-  if (!header) {
-    return undefined;
-  }
-  for (const part of header.split(";")) {
-    const [name, ...rest] = part.trim().split("=");
-    if (name === SESSION_COOKIE_NAME) {
-      return rest.join("=");
-    }
-  }
-  return undefined;
+  // The single session-cookie parser lives in the identity module (PKG-029
+  // removed the local duplicate left as a declared seam in PKG-021).
+  return readSessionTokenFromCookieHeader(request.headers.cookie);
 }
 
 export function createProjectsPlugin(

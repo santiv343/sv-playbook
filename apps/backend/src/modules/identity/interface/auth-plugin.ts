@@ -57,18 +57,26 @@ function sendAuthProblem(
   return sendProblem(reply, problem);
 }
 
-function readSessionToken(request: FastifyRequest): string | undefined {
-  const header = request.headers.cookie;
-  if (!header) {
+// The single session-cookie parser (PKG-029 dedup): identity owns the
+// cookie name, so identity owns the parsing. The projects plugin and the
+// event-stream authorizer adapter consume this — no second copy exists.
+export function readSessionTokenFromCookieHeader(
+  cookieHeader: string | undefined,
+): string | undefined {
+  if (!cookieHeader) {
     return undefined;
   }
-  for (const part of header.split(";")) {
+  for (const part of cookieHeader.split(";")) {
     const [name, ...rest] = part.trim().split("=");
     if (name === SESSION_COOKIE_NAME) {
       return rest.join("=");
     }
   }
   return undefined;
+}
+
+function readSessionToken(request: FastifyRequest): string | undefined {
+  return readSessionTokenFromCookieHeader(request.headers.cookie);
 }
 
 function serializeSessionCookie(

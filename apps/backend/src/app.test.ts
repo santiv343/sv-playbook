@@ -9,11 +9,18 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { buildApp, type AppDeps } from "./app.js";
+import type { IdentityService } from "./modules/identity/index.js";
+import type { ProjectsService } from "./modules/projects/index.js";
 import type { Environment } from "./platform/config/environment.js";
 import type { InstanceConfig } from "./platform/config/instance.js";
+import { createDatabase } from "./platform/postgres/connection.js";
 
 const ENVIRONMENT: Environment = Object.freeze({
   databaseUrl: "postgres://unused",
+  bootstrapToken: "app-test-bootstrap-token-with-32-chars",
+  allowedOrigins: ["http://localhost:18080"],
+  secureCookies: false,
+  sessionTtlMs: 3_600_000,
   host: "127.0.0.1",
   port: 8080,
   configPath: "unused",
@@ -30,6 +37,41 @@ const VALID_CONFIG: InstanceConfig = {
   integration: { strategy: "fast-forward-only" },
 };
 
+const GOOD_TOKEN = "good-session-token";
+
+const ACTIVE_SESSION = {
+  id: "session-1",
+  createdAt: new Date("2026-07-25T00:00:00.000Z"),
+  expiresAt: new Date("2026-07-26T00:00:00.000Z"),
+};
+
+// Minimal fakes for the module wiring (PKG-029 composition): enough for the
+// health/config/static surface these tests exercise. The full behavioral
+// matrix lives in app.composition.test.ts.
+function fakeIdentityService(): IdentityService {
+  return {
+    provisionBootstrapToken: async () => ({ ok: true, status: "provisioned" }),
+    redeemBootstrapToken: async () => ({ ok: false }),
+    authorizeSessionToken: async (sessionToken) =>
+      sessionToken === GOOD_TOKEN
+        ? { ok: true, session: ACTIVE_SESSION }
+        : { ok: false, reason: "no-session" },
+    logoutSession: async () => ({ ok: false, reason: "no-session" }),
+  };
+}
+
+const FAKE_PROJECTS: ProjectsService = {
+  createProject: () => {
+    throw new Error("not exercised by these tests");
+  },
+  listProjects: async () => [],
+  resumeProject: async () => null,
+  getIntent: async () => null,
+  amendIntent: () => {
+    throw new Error("not exercised by these tests");
+  },
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -42,6 +84,18 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       }),
     },
     onShutdown: [],
+    modules: {
+      database: createDatabase("postgres://unused"),
+      identity: fakeIdentityService(),
+      projects: FAKE_PROJECTS,
+      auth: {
+        bootstrapToken: ENVIRONMENT.bootstrapToken,
+        allowedOrigins: ENVIRONMENT.allowedOrigins,
+        secureCookies: ENVIRONMENT.secureCookies,
+        sessionTtlMs: ENVIRONMENT.sessionTtlMs,
+        provisionRetryMs: 10,
+      },
+    },
     ...overrides,
   };
 }
@@ -152,10 +206,14 @@ describe("GET /api/health/ready", () => {
 });
 
 describe("GET /api/config", () => {
-  it("exposes the read-only redacted instance view", async () => {
+  it("exposes the read-only redacted instance view to a live session", async () => {
     const { app, shutdown } = await buildApp(deps());
     try {
-      const res = await app.inject({ method: "GET", url: "/api/config" });
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/config",
+        headers: { cookie: `svp_session=${GOOD_TOKEN}` },
+      });
       expect(res.statusCode).toBe(200);
       expect(res.json().tier).toBe("TIER-2");
       expect(JSON.stringify(res.json())).not.toContain("postgres://");
@@ -171,7 +229,11 @@ describe("GET /api/config", () => {
       }),
     );
     try {
-      const res = await app.inject({ method: "GET", url: "/api/config" });
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/config",
+        headers: { cookie: `svp_session=${GOOD_TOKEN}` },
+      });
       expect(res.statusCode).toBe(503);
       expect(res.headers["content-type"]).toContain("application/problem+json");
     } finally {
