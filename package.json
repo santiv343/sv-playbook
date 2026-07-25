@@ -19,6 +19,7 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "tsc --noEmit -p tsconfig.e2e.json && playwright test",
     "plan:check": "node docs/superpowers/plans/target-v2/generate-plan.mjs --check",
     "instructions:check": "node scripts/generate-instructions.mjs --check",
     "instructions:write": "node scripts/generate-instructions.mjs --write",

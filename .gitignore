@@ -14,3 +14,6 @@ test-results/
 # Target uses a single root package-lock.json (npm workspaces).
 pnpm-lock.yaml
 yarn.lock
+
+# Local secrets for docker compose (SVP_BOOTSTRAP_TOKEN et al.) — never commit.
+.env

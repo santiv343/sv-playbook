@@ -13,6 +13,11 @@
 #   docker compose down                     # stop (volume keeps Postgres data)
 #   docker compose down -v                  # stop AND delete Postgres data
 #
+# Secrets (contract §2): SVP_BOOTSTRAP_TOKEN is an environment reference —
+# export it in your shell or put it in an UNCOMMITTED .env file at the repo
+# root (compose reads it automatically; .env is gitignored). Minimum 32
+# characters. Never pass it via argv and never commit it.
+#
 # Recovery — Docker daemon unavailable:
 #   If any compose command fails with "error during connect ... docker daemon"
 #   (or "cannot connect to the Docker daemon"), the Docker engine is stopped.
@@ -47,6 +52,12 @@ services:
         condition: service_healthy
     environment:
       SVP_DATABASE_URL: postgres://svp:svp@postgres:5432/svp
+      # Secret reference: required, arrives only from the process
+      # environment / uncommitted .env (see header). Never committed.
+      SVP_BOOTSTRAP_TOKEN: ${SVP_BOOTSTRAP_TOKEN:?Set SVP_BOOTSTRAP_TOKEN in the environment or in an uncommitted .env file (min 32 chars)}
+      # Browser-mutation Origin allowlist: the same-origin backend port and
+      # the Vite dev profile port, both declared by this compose file.
+      SVP_ALLOWED_ORIGINS: http://localhost:18080,http://localhost:5173
       SVP_CONFIG_PATH: /app/config/instance.json
       SVP_FRONTEND_DIST: /app/apps/frontend/dist
     ports:
