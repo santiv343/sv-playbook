@@ -57,16 +57,18 @@ describe("PKG-104: MCP tool catalog", () => {
   it("PKG-104-AC4: derives tools filtered by allowed operation IDs", () => {
     const tools = deriveMcpTools(registry, ["projects.list"]);
     expect(tools).toHaveLength(1);
-    expect(tools[0].name).toBe("projects.list");
-    expect(tools[0].description).toBe("Lists projects");
-    expect(tools[0].inputSchema).toBeDefined();
+    expect(tools[0]!.name).toBe("projects.list");
+    expect(tools[0]!.description).toBe("Lists projects");
+    expect(tools[0]!.inputSchema).toBeDefined();
   });
 
   it("PKG-104-AC4: agent cannot enumerate operations outside capability", () => {
     const tools = deriveMcpTools(registry, ["projects.intent.get"]);
     expect(tools).toHaveLength(1);
-    expect(tools[0].name).toBe("projects.intent.get");
-    expect(tools.find((t) => t.name === "projects.intent.amend")).toBeUndefined();
+    expect(tools[0]!.name).toBe("projects.intent.get");
+    expect(
+      tools.find((t) => t.name === "projects.intent.amend"),
+    ).toBeUndefined();
   });
 
   it("derives all tools when all operation IDs are allowed", () => {
@@ -86,7 +88,7 @@ describe("PKG-104: MCP tool catalog", () => {
 
   it("converts Zod input schema to JSON Schema", () => {
     const tools = deriveMcpTools(registry, ["projects.list"]);
-    expect(tools[0].inputSchema).toEqual({
+    expect(tools[0]!.inputSchema).toEqual({
       type: "object",
       properties: {},
     });
@@ -94,7 +96,7 @@ describe("PKG-104: MCP tool catalog", () => {
 
   it("includes UUID format in JSON Schema when applicable", () => {
     const tools = deriveMcpTools(registry, ["projects.intent.get"]);
-    const inputSchema = tools[0].inputSchema as Record<string, unknown>;
+    const inputSchema = tools[0]!.inputSchema as Record<string, unknown>;
     const properties = inputSchema.properties as Record<string, unknown>;
     expect(properties.projectId).toEqual({
       type: "string",

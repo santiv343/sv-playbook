@@ -5,11 +5,16 @@ import type {
   AuthorityService,
   ExecuteOperationResult,
 } from "../../authority/application/authority-service.js";
-import type { OperationRegistry } from "../../authority/application/operation-registry.js";
 import { createOperationRegistry } from "../../authority/application/operation-registry.js";
 import type { OperationDefinition } from "../../authority/domain/operation-definition.js";
 import { createMcpService } from "./mcp-service.js";
 import type { CapabilityClaims } from "@sv-playbook/contracts/mcp";
+
+const UUID = {
+  project: "550e8400-e29b-41d4-a716-446655440000",
+  conversation: "550e8400-e29b-41d4-a716-446655440001",
+  grant: "550e8400-e29b-41d4-a716-446655440002",
+};
 
 describe("PKG-104: MCP service", () => {
   const definitions: OperationDefinition[] = [
@@ -51,22 +56,22 @@ describe("PKG-104: MCP service", () => {
     overrides?: Partial<AuthorityService>,
   ): AuthorityService {
     return {
-      createGrant: async () => ({ ok: false } as never),
-      revokeGrant: async () => ({ ok: false } as never),
+      createGrant: async () => ({ ok: false }) as never,
+      revokeGrant: async () => ({ ok: false }) as never,
       executeOperation: vi.fn(),
       listProposals: async () => [],
-      getProposalDetail: async () => ({ ok: false } as never),
-      confirmProposal: async () => ({ ok: false } as never),
-      rejectProposal: async () => ({ ok: false } as never),
+      getProposalDetail: async () => ({ ok: false }) as never,
+      confirmProposal: async () => ({ ok: false }) as never,
+      rejectProposal: async () => ({ ok: false }) as never,
       ...overrides,
     };
   }
 
   const validClaims: CapabilityClaims = {
     sub: "planner",
-    project_id: "00000000-0000-0000-0000-000000000001",
-    conversation_id: "00000000-0000-0000-0000-000000000002",
-    grant_id: "00000000-0000-0000-0000-000000000003",
+    project_id: UUID.project,
+    conversation_id: UUID.conversation,
+    grant_id: UUID.grant,
     grant_version: 1,
     operation_ids: ["projects.list", "projects.intent.amend"],
     iat: Math.floor(Date.now() / 1000) - 100,
@@ -74,14 +79,13 @@ describe("PKG-104: MCP service", () => {
   };
 
   it("PKG-104-AC1: calls executeOperation for a delegable operation", async () => {
-    const executeOperation = vi.fn<
-      Parameters<AuthorityService["executeOperation"]>,
-      Promise<ExecuteOperationResult>
-    >(async () => ({
-      ok: true,
-      kind: "executed",
-      output: { projects: [] },
-    }));
+    const executeOperation = vi.fn(
+      async (): Promise<ExecuteOperationResult> => ({
+        ok: true,
+        kind: "executed",
+        output: { projects: [] },
+      }),
+    );
 
     const service = createMcpService({
       registry,
@@ -91,14 +95,14 @@ describe("PKG-104: MCP service", () => {
     const result = await service.callTool(validClaims, "projects.list", {});
 
     expect(result.isError).toBe(false);
-    expect(result.content[0]).toMatchObject({ type: "text" });
+    expect(result.content[0]!).toMatchObject({ type: "text" });
     expect(executeOperation).toHaveBeenCalledWith({
       principal: {
         kind: "agent",
         role: "planner",
-        projectId: validClaims.project_id,
-        conversationId: validClaims.conversation_id,
-        grantId: validClaims.grant_id,
+        projectId: UUID.project,
+        conversationId: UUID.conversation,
+        grantId: UUID.grant,
       },
       operationId: "projects.list",
       input: {},
@@ -106,28 +110,31 @@ describe("PKG-104: MCP service", () => {
   });
 
   it("PKG-104-AC2: human-required via MCP only creates a proposal", async () => {
-    const executeOperation = vi.fn(async () => ({
-      ok: true,
-      kind: "proposal-created" as const,
-      proposal: {
-        id: "proposal-1",
-        operationId: "projects.intent.amend",
-        projectId: "00000000-0000-0000-0000-000000000001",
-        conversationId: "00000000-0000-0000-0000-000000000002",
-        grantId: "grant-1",
-        grantVersion: 1,
-        proposerRole: "planner",
-        payload: { projectId: "...", expectedVersion: 1, payload: {} },
-        digest: "a".repeat(64),
-        expectedVersion: 1,
-        status: "pending",
-        createdAt: new Date(),
-        expiresAt: new Date(Date.now() + 86400000),
-        decidedAt: null,
-        decidedBySessionId: null,
-        decisionReason: null,
-      },
-    }));
+    const executeOperation = vi.fn(
+      async (): Promise<ExecuteOperationResult> => ({
+        ok: true,
+        kind: "proposal-created",
+        proposal: {
+          id: "proposal-1",
+          operationId: "projects.intent.amend",
+          projectId: UUID.project,
+          conversationId: UUID.conversation,
+          grantId: "grant-1",
+          grantVersion: 1,
+          proposerRole: "planner",
+          payload: { projectId: UUID.project, expectedVersion: 1, payload: {} },
+          digest:
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          expectedVersion: 1,
+          status: "pending",
+          createdAt: new Date(),
+          expiresAt: new Date(Date.now() + 86400000),
+          decidedAt: null,
+          decidedBySessionId: null,
+          decisionReason: null,
+        },
+      }),
+    );
 
     const service = createMcpService({
       registry,
@@ -138,14 +145,14 @@ describe("PKG-104: MCP service", () => {
       validClaims,
       "projects.intent.amend",
       {
-        projectId: "00000000-0000-0000-0000-000000000001",
+        projectId: UUID.project,
         expectedVersion: 1,
         payload: { title: "New intent" },
       },
     );
 
     expect(result.isError).toBe(false);
-    expect(result.content[0].text).toContain("proposal");
+    expect(result.content[0]!.text).toContain("proposal-created");
   });
 
   it("PKG-104-AC3: returns error for unknown operation", async () => {
@@ -156,7 +163,7 @@ describe("PKG-104: MCP service", () => {
 
     const result = await service.callTool(validClaims, "unknown.op", {});
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("unknown");
+    expect(result.content[0]!.text).toContain("unknown");
   });
 
   it("PKG-104-AC3: returns error for operation not in capability", async () => {
@@ -179,11 +186,13 @@ describe("PKG-104: MCP service", () => {
   });
 
   it("PKG-104-AC3: propagates forbidden from executeOperation", async () => {
-    const executeOperation = vi.fn(async () => ({
-      ok: false,
-      reason: "forbidden" as const,
-      authorityClass: "system-only" as const,
-    }));
+    const executeOperation = vi.fn(
+      async (): Promise<ExecuteOperationResult> => ({
+        ok: false,
+        reason: "forbidden",
+        authorityClass: "system-only",
+      }),
+    );
 
     const service = createMcpService({
       registry,
@@ -195,11 +204,13 @@ describe("PKG-104: MCP service", () => {
   });
 
   it("PKG-104-AC5: truncates large output", async () => {
-    const executeOperation = vi.fn(async () => ({
-      ok: true,
-      kind: "executed" as const,
-      output: { bigData: "x".repeat(200_000) },
-    }));
+    const executeOperation = vi.fn(
+      async (): Promise<ExecuteOperationResult> => ({
+        ok: true,
+        kind: "executed",
+        output: { bigData: "x".repeat(200_000) },
+      }),
+    );
 
     const service = createMcpService({
       registry,
@@ -207,19 +218,21 @@ describe("PKG-104: MCP service", () => {
     });
 
     const result = await service.callTool(validClaims, "projects.list", {});
-    expect(result.content[0].text.length).toBeLessThan(150_000);
+    expect(result.content[0]!.text.length).toBeLessThan(150_000);
   });
 
   it("PKG-104-AC5: redacts secrets from output", async () => {
-    const executeOperation = vi.fn(async () => ({
-      ok: true,
-      kind: "executed" as const,
-      output: {
-        data: "some content",
-        secretKey: "sk-abc123",
-        dbUrl: "postgres://user:pass@localhost/db",
-      },
-    }));
+    const executeOperation = vi.fn(
+      async (): Promise<ExecuteOperationResult> => ({
+        ok: true,
+        kind: "executed",
+        output: {
+          data: "some content",
+          apiKey: "sk-abc123",
+          dbUrl: "postgres://user:pass@localhost/db",
+        },
+      }),
+    );
 
     const service = createMcpService({
       registry,
@@ -227,7 +240,8 @@ describe("PKG-104: MCP service", () => {
     });
 
     const result = await service.callTool(validClaims, "projects.list", {});
-    expect(result.content[0].text).not.toContain("sk-abc123");
-    expect(result.content[0].text).not.toContain("postgres://user:pass");
+    const text = result.content[0]!.text;
+    expect(text).not.toContain("sk-abc123");
+    expect(text).not.toContain("user:pass");
   });
 });
