@@ -80,14 +80,19 @@ describe.runIf(FILE_URL)("schema budget (integration)", () => {
       expect(unauthorized).toEqual([]);
 
       // The slice budget: exactly the tables of the packages integrated so
-      // far. A package that legitimately adds a manifest table updates the
-      // budget declaration in schema-budget.ts in the same change.
+      // far (PKG-101 added the jobs manifest rows #8–#11). A package that
+      // legitimately adds a manifest table updates the budget declaration
+      // in schema-budget.ts in the same change.
       expect(application).toEqual([
         "app_events",
         "delegation_grants",
         "human_proposals",
         "human_sessions",
         "intent_versions",
+        "job_attempts",
+        "job_events",
+        "job_steps",
+        "jobs",
         "projects",
       ]);
     } finally {

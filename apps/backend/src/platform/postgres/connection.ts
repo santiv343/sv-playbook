@@ -6,6 +6,7 @@ import type {
   HumanProposalsTable,
 } from "../../modules/authority/infrastructure/authority-database.js";
 import type { HumanSessionsTable } from "../../modules/identity/infrastructure/identity-database.js";
+import type { JobsDatabaseSchema } from "../../modules/jobs/infrastructure/jobs-database.js";
 import type {
   IntentVersionsTable,
   ProjectsTable,
@@ -15,8 +16,9 @@ import type { AppEventsTable } from "../events/event-store.js";
 // The integrated application schema (contract §6 budget). Each table shape
 // is authored exactly once, in the module that owns the table; this schema
 // only references those shapes (PKG-029 merged the S0 tables — the former
-// asIdentityDb / asEventDatabase / asProjectsDatabase casts are gone).
-export interface DatabaseSchema {
+// asIdentityDb / asEventDatabase / asProjectsDatabase casts are gone;
+// PKG-101 added the jobs tables the same way).
+export interface DatabaseSchema extends JobsDatabaseSchema {
   human_sessions: HumanSessionsTable;
   app_events: AppEventsTable;
   projects: ProjectsTable;
