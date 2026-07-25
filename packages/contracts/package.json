@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./agent-execution": "./src/agent-execution/index.ts",
     "./auth": "./src/auth/index.ts",
     "./authority": "./src/authority/index.ts",
     "./conversations": "./src/conversations/index.ts",
