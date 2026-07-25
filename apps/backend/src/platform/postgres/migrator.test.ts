@@ -1,4 +1,3 @@
-import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -9,6 +8,12 @@ import {
   migrateToLatest,
   migrationsPath,
 } from "./migrator.js";
+import {
+  listPublicTables,
+  MIGRATOR_METADATA_TABLES,
+  partitionTables,
+  readAuthorizedApplicationTables,
+} from "./schema-budget.js";
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -64,27 +69,19 @@ describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
     }
   });
 
-  it("creates migrator metadata plus the application tables of integrated packages", async () => {
+  it("creates only migrator metadata and manifest-authorized tables", async () => {
     const db = createDatabase(FILE_URL!);
     try {
       await migrateToLatest(db);
-      const result = await sql<{ table_name: string }>`
-        SELECT table_name FROM information_schema.tables
-        WHERE table_schema = 'public' ORDER BY table_name
-      `.execute(db);
-      const names = result.rows.map((r) => r.table_name);
-      // app_events: PKG-022 (migration 012). human_sessions: PKG-020
-      // (identity, migration 010). intent_versions + projects: PKG-021
-      // (migration 020). kysely_*: migrator metadata, reported separately
-      // from the schema budget (contract §6).
-      expect(names).toEqual([
-        "app_events",
-        "human_sessions",
-        "intent_versions",
-        "kysely_migration",
-        "kysely_migration_lock",
-        "projects",
-      ]);
+      // Derived from contract §6 via schema-budget.ts (PKG-029): no
+      // hand-maintained table list here. The exact integrated-table budget
+      // for the slice is asserted in schema-budget.integration.test.ts.
+      const { application, metadata } = partitionTables(
+        await listPublicTables(db),
+      );
+      expect(metadata).toEqual([...MIGRATOR_METADATA_TABLES].sort());
+      const authorized = await readAuthorizedApplicationTables();
+      expect(application.every((table) => authorized.has(table))).toBe(true);
     } finally {
       await destroyDatabase(db);
     }
