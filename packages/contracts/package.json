@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts",
     "./authority": "./src/authority/index.ts",
+    "./conversations": "./src/conversations/index.ts",
     "./events": "./src/events/index.ts",
     "./health": "./src/health/index.ts",
     "./jobs": "./src/jobs/index.ts",
