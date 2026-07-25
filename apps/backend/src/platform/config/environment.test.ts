@@ -102,6 +102,25 @@ describe("loadEnvironment", () => {
     expect(result.environment.sessionTtlMs).toBe(3_600_000);
   });
 
+  it("applies the MCP signing key default (PKG-109)", () => {
+    const result = loadEnvironment(BASE_ENV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.environment.mcpSigningKey).toBe(
+      "dev-signing-key-not-for-production",
+    );
+  });
+
+  it("honours an explicit MCP signing key override (PKG-109)", () => {
+    const result = loadEnvironment({
+      ...BASE_ENV,
+      SVP_MCP_SIGNING_KEY: "custom-key-for-tests",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.environment.mcpSigningKey).toBe("custom-key-for-tests");
+  });
+
   it("never exposes the bootstrap token in the error view", () => {
     const result = loadEnvironment({
       ...BASE_ENV,

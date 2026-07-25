@@ -28,6 +28,7 @@ async function main(): Promise<void> {
     allowedOrigins: env.environment.allowedOrigins,
     secureCookies: env.environment.secureCookies,
     sessionTtlMs: env.environment.sessionTtlMs,
+    mcpSigningKey: env.environment.mcpSigningKey,
   });
 
   const { app, shutdown } = await buildApp({

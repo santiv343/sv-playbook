@@ -48,6 +48,7 @@ const AUTH: AuthWiring = {
   allowedOrigins: ["http://localhost:18080"],
   secureCookies: false,
   sessionTtlMs: 3_600_000,
+  mcpSigningKey: "integration-test-signing-key",
   provisionRetryMs: 25,
 };
 
@@ -90,6 +91,7 @@ describe.runIf(FILE_URL)(
         allowedOrigins: ["http://localhost:18080"],
         secureCookies: false,
         sessionTtlMs: 3_600_000,
+        mcpSigningKey: "test-signing-key",
       });
       const configResult = await loadInstanceConfig(
         fileURLToPath(

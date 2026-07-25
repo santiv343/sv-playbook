@@ -11,6 +11,13 @@ import { BOOTSTRAP_TOKEN_MIN_LENGTH } from "../../modules/identity/domain/tokens
 // never argv (shell history), and the loader never echoes their values into
 // validation issues. The minimum token length is imported from the identity
 // domain, its single authored home.
+//
+// PKG-109 adds SVP_MCP_SIGNING_KEY for the MCP capability service (PKG-104
+// integration). Default to "dev-signing-key-not-for-production" so the
+// composition root can create the capability service without a mandatory env
+// var in development.
+const MCP_SIGNING_KEY_DEFAULT = "dev-signing-key-not-for-production";
+
 const environmentSchema = z.object({
   // Secret reference: the database credential arrives only via this env var,
   // never via config/instance.json.
@@ -44,6 +51,10 @@ const environmentSchema = z.object({
   // graduates to instance config only if evidence shows legitimate
   // per-project variation, PRINCIPLE-013).
   SVP_SESSION_TTL_MS: z.coerce.number().int().min(1000).default(86_400_000),
+  // MCP capability signing key (PKG-104). Production deployments MUST set
+  // this to a strong secret; the dev default ensures the composition root
+  // works without a mandatory env var in development/testing.
+  SVP_MCP_SIGNING_KEY: z.string().min(1).default(MCP_SIGNING_KEY_DEFAULT),
   SVP_HOST: z.string().min(1).default("0.0.0.0"),
   SVP_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   SVP_CONFIG_PATH: z.string().min(1).default("config/instance.json"),
@@ -56,6 +67,7 @@ export interface Environment {
   readonly allowedOrigins: readonly string[];
   readonly secureCookies: boolean;
   readonly sessionTtlMs: number;
+  readonly mcpSigningKey: string;
   readonly host: string;
   readonly port: number;
   readonly configPath: string;
@@ -86,6 +98,7 @@ export function loadEnvironment(
       allowedOrigins: Object.freeze(parsed.data.SVP_ALLOWED_ORIGINS),
       secureCookies: parsed.data.SVP_SECURE_COOKIES,
       sessionTtlMs: parsed.data.SVP_SESSION_TTL_MS,
+      mcpSigningKey: parsed.data.SVP_MCP_SIGNING_KEY,
       host: parsed.data.SVP_HOST,
       port: parsed.data.SVP_PORT,
       configPath: parsed.data.SVP_CONFIG_PATH,

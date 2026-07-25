@@ -65,6 +65,7 @@ describe.runIf(FILE_URL)(
         allowedOrigins: ["http://localhost:18080"],
         secureCookies: false,
         sessionTtlMs: 3_600_000,
+        mcpSigningKey: "test-signing-key",
         host: "127.0.0.1",
         port: 8080,
         configPath: "unused",
@@ -85,6 +86,7 @@ describe.runIf(FILE_URL)(
         allowedOrigins: environment.allowedOrigins,
         secureCookies: environment.secureCookies,
         sessionTtlMs: environment.sessionTtlMs,
+        mcpSigningKey: environment.mcpSigningKey,
         provisionRetryMs: 25,
       });
       const { app, shutdown } = await buildApp({

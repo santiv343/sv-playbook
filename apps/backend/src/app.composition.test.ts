@@ -13,9 +13,12 @@ import {
   createOperationRegistry,
   type AuthorityService,
 } from "./modules/authority/index.js";
+import type { ConversationsService } from "./modules/conversations/index.js";
+import type { HumanInterfaceService } from "./modules/human-interface/index.js";
 import type { ActiveSession } from "./modules/identity/domain/session.js";
 import type { IdentityService } from "./modules/identity/index.js";
 import type { JobEngine } from "./modules/jobs/index.js";
+import type { CapabilityService } from "./modules/mcp/index.js";
 import type {
   ProjectsService,
   ProjectWithIntent,
@@ -42,6 +45,7 @@ const ENVIRONMENT: Environment = Object.freeze({
   allowedOrigins: ["http://localhost:18080"],
   secureCookies: false,
   sessionTtlMs: 86_400_000,
+  mcpSigningKey: "test-signing-key",
 });
 
 const VALID_CONFIG: InstanceConfig = {
@@ -117,6 +121,7 @@ const AUTH: AuthWiring = {
   allowedOrigins: ["http://localhost:18080"],
   secureCookies: false,
   sessionTtlMs: 86_400_000,
+  mcpSigningKey: "test-signing-key",
   provisionRetryMs: 10,
 };
 
@@ -161,6 +166,28 @@ const FAKE_JOBS: JobEngine = {
   },
 };
 
+// Conversations stub for composition tests — returns empty/safe defaults.
+const FAKE_CONVERSATIONS: ConversationsService = {
+  createConversation: notExercised,
+  listConversations: async () => [],
+  getConversation: async () => null,
+  appendHumanMessage: notExercised,
+  appendAgentMessage: notExercised,
+  appendToolMessage: notExercised,
+  listMessages: async () => null,
+};
+
+// Capability service is not exercised by these composition tests.
+const FAKE_CAPABILITIES: CapabilityService = {
+  mint: notExercised,
+  validate: notExercised,
+};
+
+// HumanInterface is not exercised by these composition tests.
+const FAKE_HUMAN_INTERFACE: HumanInterfaceService = {
+  sendHumanInterfaceTurn: notExercised,
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -181,6 +208,9 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       projects: fakeProjectsService(),
       authority: FAKE_AUTHORITY,
       jobs: FAKE_JOBS,
+      conversations: FAKE_CONVERSATIONS,
+      mcpCapabilities: FAKE_CAPABILITIES,
+      humanInterface: FAKE_HUMAN_INTERFACE,
       auth: AUTH,
     },
     ...overrides,
@@ -255,6 +285,31 @@ describe("S0 route registration (PKG-029)", () => {
       await shutdown();
     }
   });
+
+  it("PKG-102: serves conversations routes to a live session", async () => {
+    const { app, shutdown } = await buildApp(deps());
+    try {
+      const list = await app.inject({
+        method: "GET",
+        url: "/api/projects/project-1/conversations",
+        headers: { cookie: `svp_session=${GOOD_TOKEN}` },
+      });
+      expect(list.statusCode).toBe(200);
+    } finally {
+      await shutdown();
+    }
+  });
+
+  it("PKG-104: MCP GET /mcp serves liveness anonymously", async () => {
+    const { app, shutdown } = await buildApp(deps());
+    try {
+      const res = await app.inject({ method: "GET", url: "/mcp" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().status).toBe("mcp-ready");
+    } finally {
+      await shutdown();
+    }
+  });
 });
 
 describe("PKG-029-AC5: no S0 route works without a human session except health", () => {
@@ -270,6 +325,10 @@ describe("PKG-029-AC5: no S0 route works without a human session except health",
     ["GET", "/api/jobs"],
     ["GET", "/api/jobs/11111111-1111-4111-8111-111111111111"],
     ["GET", "/api/jobs/11111111-1111-4111-8111-111111111111/events"],
+    // PKG-102: conversations routes
+    ["GET", "/api/projects/project-1/conversations"],
+    ["GET", "/api/projects/project-1/conversations/conv-1"],
+    ["GET", "/api/projects/project-1/conversations/conv-1/messages"],
     ["GET", "/api/events"],
     ["GET", "/api/config"],
     ["GET", "/api/operations"],

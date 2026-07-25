@@ -1,6 +1,10 @@
 import type { FastifyInstance, FastifyBaseLogger } from "fastify";
 
 import {
+  createAgentTurnEffect,
+  OpenCodeAgentExecutionPort,
+} from "./modules/agent-execution/index.js";
+import {
   createAuthorityPlugin,
   createAuthorityService,
   createInitialOperationDefinitions,
@@ -11,6 +15,17 @@ import {
   type AuthorityService,
   type OperationRegistry,
 } from "./modules/authority/index.js";
+import {
+  createConversationsPlugin,
+  createConversationsService,
+  createPostgresConversationsRepository,
+  createPostgresMutationRunner as createConversationsPostgresMutationRunner,
+  type ConversationsService,
+} from "./modules/conversations/index.js";
+import {
+  createHumanInterfaceService,
+  type HumanInterfaceService,
+} from "./modules/human-interface/index.js";
 import {
   createAuthPlugin,
   createIdentityService,
@@ -27,6 +42,11 @@ import {
   createPostgresJobsRepository,
   type JobEngine,
 } from "./modules/jobs/index.js";
+import {
+  createCapabilityService,
+  createMcpPlugin,
+} from "./modules/mcp/index.js";
+import type { CapabilityService } from "./modules/mcp/index.js";
 import {
   createPostgresMutationRunner,
   createPostgresProjectsRepository,
@@ -45,12 +65,13 @@ import {
 import type { Database } from "./platform/postgres/connection.js";
 import { createWorkerLoop } from "./platform/worker/worker-loop.js";
 
-// Composition root for the S0 slice (PKG-029): wires the integrated modules
-// (identity PKG-020, projects PKG-021, event stream PKG-022, jobs PKG-101)
-// onto the HTTP platform (PKG-010). main.ts resolves the environment and
-// the database; tests inject fakes through the same deps. Only this file
-// (and main.ts) registers feature plugins on the production app, and only
-// this file starts the single worker loop (PKG-101-AC7).
+// Composition root for the S1 slice (PKG-109): wires the integrated modules
+// (identity PKG-020, projects PKG-021, event stream PKG-022, jobs PKG-101,
+// authority PKG-100, conversations PKG-102, agent-turn PKG-103, MCP PKG-104)
+// onto the HTTP platform (PKG-010). main.ts resolves the environment and the
+// database; tests inject fakes through the same deps. Only this file (and
+// main.ts) registers feature plugins on the production app, and only this
+// file starts the single worker loop (PKG-101-AC7).
 
 // Auth wiring resolved from the environment by main.ts (contract §2: the
 // bootstrap token is an environment secret reference — never argv, never
@@ -60,6 +81,7 @@ export interface AuthWiring {
   readonly allowedOrigins: readonly string[];
   readonly secureCookies: boolean;
   readonly sessionTtlMs: number;
+  readonly mcpSigningKey: string;
   // Test knob: delay between bootstrap-provisioning attempts while Postgres
   // or migrations lag. Production default below.
   readonly provisionRetryMs?: number;
@@ -74,6 +96,13 @@ export interface AppModules {
   // the SAME registry instance.
   readonly authority: AuthorityModule;
   readonly jobs: JobEngine;
+  // PKG-102: conversations service — shared between the HTTP plugin and the
+  // human-interface orchestrator.
+  readonly conversations: ConversationsService;
+  // PKG-104: capability service for minting signed MCP bearer tokens.
+  readonly mcpCapabilities: CapabilityService;
+  // PKG-109: human-interface orchestrator.
+  readonly humanInterface: HumanInterfaceService;
   readonly auth: AuthWiring;
 }
 
@@ -85,7 +114,8 @@ export interface AuthorityModule {
 // The real module wiring: Postgres repositories and services built from the
 // integrated Database (no schema casts anywhere in the slice). The job
 // engine registers exactly the effects this deployment supports — v1 ships
-// the deterministic system.noop-v1 demo effect (PKG-101).
+// the deterministic system.noop-v1 demo effect (PKG-101) and the
+// agent-turn-v1 effect (PKG-103) wired to OpenCode.
 export function buildAppModules(
   database: Database,
   auth: AuthWiring,
@@ -101,25 +131,67 @@ export function buildAppModules(
     runner: createPostgresMutationRunner(database),
   });
   const registry = createOperationRegistry(createInitialOperationDefinitions());
-  const authority: AuthorityModule = {
-    service: createAuthorityService({
-      repository: createPostgresAuthorityRepository(database),
-      runner: createPostgresAuthorityRunner(database),
-      registry,
-      handlers: createProjectOperationHandlers({
-        repository: projectsRepository,
-      }),
+  const authorityService = createAuthorityService({
+    repository: createPostgresAuthorityRepository(database),
+    runner: createPostgresAuthorityRunner(database),
+    registry,
+    handlers: createProjectOperationHandlers({
+      repository: projectsRepository,
     }),
+  });
+  const authority: AuthorityModule = {
+    service: authorityService,
     registry,
   };
+
+  const conversationsRepo = createPostgresConversationsRepository(database);
+  const conversations = createConversationsService({
+    repository: conversationsRepo,
+    runner: createConversationsPostgresMutationRunner(database),
+  });
+
+  // Effect registry: Register all effects the deployment supports.
   const effectRegistry = createEffectRegistry();
   effectRegistry.register(createNoopEffect());
+  // PKG-103: agent-turn-v1 effect wired to the real OpenCode adapter.
+  // The binary is on PATH per environment; production deployments can set
+  // OPENCODE_BINARY_PATH to override. The adapter uses a temp directory for
+  // probe markers (AC4 crash recovery).
+  const opencodeBinary = process.env.OPENCODE_BINARY_PATH ?? "opencode";
+  const agentExecutionPort = new OpenCodeAgentExecutionPort({
+    opencodeBinary,
+  });
+  effectRegistry.register(createAgentTurnEffect(agentExecutionPort));
+
   const jobs = createJobEngine({
     repository: createPostgresJobsRepository(database),
     runner: createPostgresJobsMutationRunner(database),
     registry: effectRegistry,
   });
-  return { database, identity, projects, authority, jobs, auth };
+
+  // PKG-104: MCP capability service uses the deployment signing key.
+  const signingKey = new TextEncoder().encode(auth.mcpSigningKey);
+  const mcpCapabilities = createCapabilityService(signingKey);
+
+  const humanInterface = createHumanInterfaceService({
+    conversations,
+    jobs,
+    authority: authorityService,
+    capabilityService: mcpCapabilities,
+    projects,
+  });
+
+  return {
+    database,
+    identity,
+    projects,
+    authority,
+    jobs,
+    conversations,
+    mcpCapabilities,
+    humanInterface,
+    auth,
+  };
 }
 
 export interface AppDeps {
@@ -196,8 +268,8 @@ function startBootstrapProvisioning(
 
 // Adapter from the event-stream authorizer port (raw headers in, typed
 // decision out) to the real PKG-020 session service. Agent bearer
-// capabilities arrive with PKG-104; S0 authorizes human sessions only, so
-// the authorization header is intentionally not interpreted.
+// capabilities arrive through the MCP plugin; this authorizer validates
+// human sessions only.
 function createEventStreamAuthorizer(
   identity: IdentityService,
 ): EventStreamAuthorizer {
@@ -247,6 +319,22 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
     createJobsPlugin({
       engine: deps.modules.jobs,
       authorizer: deps.modules.identity,
+    }),
+  );
+  // PKG-102: conversations HTTP routes.
+  await app.register(
+    createConversationsPlugin({
+      service: deps.modules.conversations,
+      authorizer: deps.modules.identity,
+      allowedOrigins: deps.modules.auth.allowedOrigins,
+    }),
+  );
+  // PKG-104: MCP Streamable HTTP at /mcp (contract §11).
+  await app.register(
+    createMcpPlugin({
+      registry: deps.modules.authority.registry,
+      authorityService: deps.modules.authority.service,
+      capabilityService: deps.modules.mcpCapabilities,
     }),
   );
   registerEventStreamRoutes(app, {

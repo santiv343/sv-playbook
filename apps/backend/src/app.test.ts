@@ -14,8 +14,11 @@ import {
   createOperationRegistry,
   type AuthorityService,
 } from "./modules/authority/index.js";
+import type { ConversationsService } from "./modules/conversations/index.js";
+import type { HumanInterfaceService } from "./modules/human-interface/index.js";
 import type { IdentityService } from "./modules/identity/index.js";
 import type { JobEngine } from "./modules/jobs/index.js";
+import type { CapabilityService } from "./modules/mcp/index.js";
 import type { ProjectsService } from "./modules/projects/index.js";
 import type { Environment } from "./platform/config/environment.js";
 import type { InstanceConfig } from "./platform/config/instance.js";
@@ -27,6 +30,7 @@ const ENVIRONMENT: Environment = Object.freeze({
   allowedOrigins: ["http://localhost:18080"],
   secureCookies: false,
   sessionTtlMs: 3_600_000,
+  mcpSigningKey: "test-signing-key",
   host: "127.0.0.1",
   port: 8080,
   configPath: "unused",
@@ -118,6 +122,28 @@ const FAKE_JOBS: JobEngine = {
   },
 };
 
+// Conversations is not exercised by these health/config tests.
+const FAKE_CONVERSATIONS: ConversationsService = {
+  createConversation: notExercised,
+  listConversations: notExercised,
+  getConversation: notExercised,
+  appendHumanMessage: notExercised,
+  appendAgentMessage: notExercised,
+  appendToolMessage: notExercised,
+  listMessages: notExercised,
+};
+
+// Capability service is not exercised by these health/config tests.
+const FAKE_CAPABILITIES: CapabilityService = {
+  mint: notExercised,
+  validate: notExercised,
+};
+
+// HumanInterface is not exercised by these health/config tests.
+const FAKE_HUMAN_INTERFACE: HumanInterfaceService = {
+  sendHumanInterfaceTurn: notExercised,
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -136,11 +162,15 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       projects: FAKE_PROJECTS,
       authority: FAKE_AUTHORITY,
       jobs: FAKE_JOBS,
+      conversations: FAKE_CONVERSATIONS,
+      mcpCapabilities: FAKE_CAPABILITIES,
+      humanInterface: FAKE_HUMAN_INTERFACE,
       auth: {
         bootstrapToken: ENVIRONMENT.bootstrapToken,
         allowedOrigins: ENVIRONMENT.allowedOrigins,
         secureCookies: ENVIRONMENT.secureCookies,
         sessionTtlMs: ENVIRONMENT.sessionTtlMs,
+        mcpSigningKey: ENVIRONMENT.mcpSigningKey,
         provisionRetryMs: 10,
       },
     },

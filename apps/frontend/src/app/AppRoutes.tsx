@@ -12,6 +12,8 @@ import {
 import { fetchSession } from "../features/auth/auth-api.js";
 import { AuthPage, SESSION_QUERY_KEY } from "../features/auth/AuthPage.js";
 import { deriveAuthView } from "../features/auth/auth-view-model.js";
+import { ConversationsPage } from "../features/conversations/ConversationsPage.js";
+import { ConversationThreadPage } from "../features/conversations/ConversationThreadPage.js";
 import { HealthPage } from "../features/health/HealthPage.js";
 import { HumanProposalDetailPage } from "../features/human-proposals/HumanProposalDetailPage.js";
 import { HumanProposalsPage } from "../features/human-proposals/HumanProposalsPage.js";
@@ -25,6 +27,12 @@ import { ProjectsPage } from "../features/projects/ProjectsPage.js";
 // query the auth page owns (single source: SESSION_QUERY_KEY); an
 // unavailable backend renders its own state inside each page, the gate only
 // distinguishes "live session" from "no live session".
+//
+// PKG-109 (S1): adds conversations routes, connects the thread view to job
+// progress and the proposal inbox. The conversation thread renders the
+// human-interface surface — the human sees the conversation, their messages,
+// and the agent replies. Proposals (human-required operations) are reviewed
+// through the existing /proposals inbox (PKG-100).
 
 function useSessionView() {
   const session = useQuery({
@@ -94,7 +102,48 @@ function ProjectDetailRoute() {
   if (!projectId) {
     return <Navigate to="/projects" replace />;
   }
-  return <ProjectDetailPage projectId={projectId} />;
+  return (
+    <>
+      <p>
+        <Link to={`/projects/${projectId}/conversations`}>Conversations</Link>
+      </p>
+      <ProjectDetailPage projectId={projectId} />
+    </>
+  );
+}
+
+// PKG-102: conversation list for a project.
+function ConversationsRoute() {
+  const navigate = useNavigate();
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) {
+    return <Navigate to="/projects" replace />;
+  }
+  return (
+    <ConversationsPage
+      projectId={projectId}
+      onSelectConversation={(conversationId) =>
+        void navigate(`/projects/${projectId}/conversations/${conversationId}`)
+      }
+    />
+  );
+}
+
+// PKG-102/109: conversation thread — the human-interface surface.
+function ConversationThreadRoute() {
+  const { projectId, conversationId } = useParams<{
+    projectId: string;
+    conversationId: string;
+  }>();
+  if (!projectId || !conversationId) {
+    return <Navigate to="/projects" replace />;
+  }
+  return (
+    <ConversationThreadPage
+      projectId={projectId}
+      conversationId={conversationId}
+    />
+  );
 }
 
 function JobsRoute() {
@@ -127,6 +176,22 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <ProjectDetailRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/projects/:projectId/conversations"
+        element={
+          <RequireSession>
+            <ConversationsRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/projects/:projectId/conversations/:conversationId"
+        element={
+          <RequireSession>
+            <ConversationThreadRoute />
           </RequireSession>
         }
       />
