@@ -96,8 +96,12 @@ describe.runIf(FILE_URL)(
 
     beforeEach(async () => {
       // TRUNCATE does not fire the append-only row trigger (it is not an
-      // application write path); it is the test-only cleanup.
-      await sql`TRUNCATE projects, intent_versions, app_events`.execute(db);
+      // application write path); it is the test-only cleanup. The authority
+      // tables (PKG-100, migration 030) hold FKs into projects, so Postgres
+      // requires them in the same truncate.
+      await sql`TRUNCATE projects, intent_versions, app_events, delegation_grants, human_proposals`.execute(
+        db,
+      );
     });
 
     it("migration 020 creates projects and intent_versions with their constraints", async () => {
