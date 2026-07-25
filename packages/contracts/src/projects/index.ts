@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { problemDetailsSchema } from "../health/index.js";
+import { problemDetailsSchema } from "@sv-playbook/contracts/health";
 
 // Projects/intent feature contracts (PKG-021). Single authored source for
 // the canonical intent payload, the version metadata, the /api/projects/*

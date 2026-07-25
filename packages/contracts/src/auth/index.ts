@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { problemDetailsSchema } from "../health/index.js";
+import { problemDetailsSchema } from "@sv-playbook/contracts/health";
 
 // Auth feature contracts (PKG-020). Single authored source for the shape of
 // /api/auth/* request/response bodies and typed auth problem details.
