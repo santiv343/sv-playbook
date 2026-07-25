@@ -62,6 +62,19 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     CHECK (intent_digest ~ '^[0-9a-f]{64}$')
   `.execute(db);
 
+  // AC4: stage vocabulary CHECK at storage for planning-cycle-v1 rows
+  // (contract §7: canonical vocabularies must be re-checked at storage).
+  // Only applies to planning-cycle-v1 so it does not constrain other future
+  // artifact kinds with their own value shapes.
+  await sql`
+    ALTER TABLE artifacts
+    ADD CONSTRAINT artifacts_stage_check
+    CHECK (
+      kind != 'planning-cycle-v1'
+      OR (value->>'stage' IN ('intent-snapshot','planned','refuted','decided'))
+    )
+  `.execute(db);
+
   await sql`
     CREATE INDEX artifacts_project_idx ON artifacts (project_id)
   `.execute(db);
