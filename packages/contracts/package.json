@@ -24,6 +24,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "zod": "4.4.3"
+    "zod": "4.4.3",
+    "json-canonicalize": "2.0.0"
   }
 }

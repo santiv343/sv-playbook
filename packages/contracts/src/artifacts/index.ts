@@ -36,27 +36,19 @@ export const artifactSchema = z.object({
 export type Artifact = z.infer<typeof artifactSchema>;
 
 // ─── Digest algorithm (deterministic, AC1) ──────────────────────────────
-// sha256 over RFC 8785 canonical JSON. Uses node:crypto (available in all
-// target environments). The backend domain reuses the same mechanism via
-// json-canonicalize but contracts own the canonicalize reference so that
-// any consumer gets the same digest for the same value.
+// sha256 over RFC 8785 canonical JSON, using the same `json-canonicalize`
+// library the backend uses (PRINCIPLE-011 single algorithm). Both
+// contracts and backend converge on the same algorithm — no divergence.
+// Key order and whitespace never change the digest; any semantic change does.
 
-// Deterministic JSON canonicalization: sort keys recursively, no whitespace.
-// Matches RFC 8785 for the subset of JSON the product uses (no symbols,
-// undefined, or BigInt).
+import { canonicalize } from "json-canonicalize";
+
 export function canonicalizeArtifactValue(payload: unknown): string {
-  return JSON.stringify(payload, sortKeysCanonical);
-}
-
-function sortKeysCanonical(_key: string, value: unknown): unknown {
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-    const sorted: Record<string, unknown> = {};
-    for (const k of Object.keys(value).sort()) {
-      sorted[k] = value[k as keyof typeof value];
-    }
-    return sorted;
+  const c = canonicalize(payload);
+  if (c === undefined) {
+    throw new Error("artifact payload is not JSON-serializable");
   }
-  return value;
+  return c;
 }
 
 export function digestArtifactValue(payload: unknown): string {
