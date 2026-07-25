@@ -2,11 +2,11 @@ import { amendIntentRequestSchema } from "@sv-playbook/contracts/projects";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import type { OperationDefinition } from "../../domain/operation-definition.js";
+import type { OperationDefinition } from "../domain/operation-definition.js";
 import {
   createOperationRegistry,
   RegistryDefinitionError,
-} from "../operation-registry.js";
+} from "./operation-registry.js";
 
 // Operation Registry (PKG-100, contract §10, REQ-007 = PKG-100-AC1): one
 // definition governs schema AND policy; the projected descriptor is stable
