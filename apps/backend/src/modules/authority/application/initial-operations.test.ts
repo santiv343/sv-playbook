@@ -18,7 +18,9 @@ import { createOperationRegistry } from "./operation-registry.js";
 
 describe("initial S0 operation registrations", () => {
   it("registers exactly the four project operations with the §4 classification", () => {
-    const registry = createOperationRegistry(createInitialOperationDefinitions());
+    const registry = createOperationRegistry(
+      createInitialOperationDefinitions(),
+    );
     const descriptors = registry.describeAll();
     expect(descriptors.map((d) => d.id)).toEqual([
       "projects.intent.amend",
@@ -55,7 +57,9 @@ describe("initial S0 operation registrations", () => {
   });
 
   it("the amend input is the projects amend contract plus the project id", () => {
-    const registry = createOperationRegistry(createInitialOperationDefinitions());
+    const registry = createOperationRegistry(
+      createInitialOperationDefinitions(),
+    );
     const amend = registry.get(PROJECT_OPERATION_IDS.amendIntent)!;
     const valid = {
       projectId: "33333333-3333-4333-8333-333333333333",
@@ -78,7 +82,9 @@ describe("initial S0 operation registrations", () => {
   });
 
   it("the amend definition extracts the human-reviewable document from the input", () => {
-    const registry = createOperationRegistry(createInitialOperationDefinitions());
+    const registry = createOperationRegistry(
+      createInitialOperationDefinitions(),
+    );
     const amend = registry.get(PROJECT_OPERATION_IDS.amendIntent)!;
     const input = {
       projectId: "33333333-3333-4333-8333-333333333333",

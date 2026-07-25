@@ -1,4 +1,7 @@
-import type { AgentRole, HumanProposalStatus } from "@sv-playbook/contracts/authority";
+import type {
+  AgentRole,
+  HumanProposalStatus,
+} from "@sv-playbook/contracts/authority";
 
 import type { Database } from "../../../platform/postgres/connection.js";
 import type {

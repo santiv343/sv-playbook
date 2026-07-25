@@ -7,7 +7,10 @@ export interface ProposalsInboxViewProps {
 
 // Proposal inbox (PKG-100): the human decision queue, derived from
 // authoritative runtime state only.
-export function ProposalsInboxView({ view, onSelect }: ProposalsInboxViewProps) {
+export function ProposalsInboxView({
+  view,
+  onSelect,
+}: ProposalsInboxViewProps) {
   if (view.kind === "loading") {
     return <p data-proposals-state="loading">Loading proposals…</p>;
   }
@@ -31,8 +34,8 @@ export function ProposalsInboxView({ view, onSelect }: ProposalsInboxViewProps) 
             onClick={() => onSelect(row.id)}
           >
             <code>{row.operationId}</code>{" "}
-            <span data-proposal-status={row.status}>{row.status}</span>{" "}
-            expected v
+            <span data-proposal-status={row.status}>{row.status}</span> expected
+            v
             <span data-proposal-expected-version={row.expectedVersion}>
               {row.expectedVersion}
             </span>

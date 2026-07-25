@@ -44,5 +44,4 @@ export interface AuthorityDatabaseSchema {
 
 export type AuthorityDatabase = Kysely<AuthorityDatabaseSchema>;
 export type AuthorityDbExecutor =
-  | Kysely<AuthorityDatabaseSchema>
-  | Transaction<AuthorityDatabaseSchema>;
+  Kysely<AuthorityDatabaseSchema> | Transaction<AuthorityDatabaseSchema>;

@@ -54,26 +54,35 @@ function amendOperation(): OperationDefinition {
 describe("createOperationRegistry", () => {
   it("rejects duplicate ids", () => {
     expect(() =>
-      createOperationRegistry([readOperation("projects.list"), readOperation("projects.list")]),
+      createOperationRegistry([
+        readOperation("projects.list"),
+        readOperation("projects.list"),
+      ]),
     ).toThrow(RegistryDefinitionError);
   });
 
   it("rejects a malformed operation id", () => {
-    expect(() => createOperationRegistry([readOperation("Projects List")])).toThrow(
-      RegistryDefinitionError,
-    );
+    expect(() =>
+      createOperationRegistry([readOperation("Projects List")]),
+    ).toThrow(RegistryDefinitionError);
   });
 
   it("rejects an empty summary", () => {
     const def = { ...readOperation("projects.list"), summary: "" };
-    expect(() => createOperationRegistry([def])).toThrow(RegistryDefinitionError);
+    expect(() => createOperationRegistry([def])).toThrow(
+      RegistryDefinitionError,
+    );
   });
 
   it("a human-required operation must be CAS and carry a receipt type", () => {
     const noCas = { ...amendOperation(), idempotency: "none" as const };
-    expect(() => createOperationRegistry([noCas])).toThrow(RegistryDefinitionError);
+    expect(() => createOperationRegistry([noCas])).toThrow(
+      RegistryDefinitionError,
+    );
     const noReceipt = { ...amendOperation(), receiptType: null };
-    expect(() => createOperationRegistry([noReceipt])).toThrow(RegistryDefinitionError);
+    expect(() => createOperationRegistry([noReceipt])).toThrow(
+      RegistryDefinitionError,
+    );
   });
 
   it("rejects duplicate problem types within one definition", () => {
@@ -92,7 +101,9 @@ describe("createOperationRegistry", () => {
         },
       ],
     };
-    expect(() => createOperationRegistry([def])).toThrow(RegistryDefinitionError);
+    expect(() => createOperationRegistry([def])).toThrow(
+      RegistryDefinitionError,
+    );
   });
 });
 
@@ -131,9 +142,9 @@ describe("PKG-100-AC1: one definition produces a stable schema/policy projection
       reason: "why",
     };
     expect(amend.input.safeParse(valid).success).toBe(true);
-    expect(amend.input.safeParse({ ...valid, expectedVersion: 0 }).success).toBe(
-      false,
-    );
+    expect(
+      amend.input.safeParse({ ...valid, expectedVersion: 0 }).success,
+    ).toBe(false);
     expect(registry.get("projects.missing")).toBeUndefined();
   });
 });

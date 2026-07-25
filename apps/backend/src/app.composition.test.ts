@@ -2,7 +2,12 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { buildApp, type AppDeps, type AuthWiring, type AuthorityModule } from "./app.js";
+import {
+  buildApp,
+  type AppDeps,
+  type AuthWiring,
+  type AuthorityModule,
+} from "./app.js";
 import {
   createInitialOperationDefinitions,
   createOperationRegistry,
@@ -207,7 +212,9 @@ describe("S0 route registration (PKG-029)", () => {
         headers: { cookie: `svp_session=${GOOD_TOKEN}` },
       });
       expect(operations.statusCode).toBe(200);
-      expect(operations.json().operations.map((o: { id: string }) => o.id)).toEqual([
+      expect(
+        operations.json().operations.map((o: { id: string }) => o.id),
+      ).toEqual([
         "projects.intent.amend",
         "projects.intent.get",
         "projects.list",

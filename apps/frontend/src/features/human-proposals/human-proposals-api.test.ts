@@ -108,7 +108,10 @@ describe("fetchProposals", () => {
 
 describe("fetchProposalDetail", () => {
   it("parses the detail with descriptor, live state and proposed document", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(200, DETAIL)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(200, DETAIL)),
+    );
     const result = await fetchProposalDetail(PROPOSAL.id);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -164,9 +167,7 @@ describe("confirmProposal", () => {
   };
 
   it("posts the exact digest + version and parses the receipt", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(jsonResponse(200, CONFIRMED));
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, CONFIRMED));
     vi.stubGlobal("fetch", fetchMock);
     const result = await confirmProposal(PROPOSAL.id, {
       digest: PROPOSAL.digest,

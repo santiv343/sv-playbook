@@ -4,9 +4,7 @@ import type {
   HumanProposalStatus,
 } from "@sv-playbook/contracts/authority";
 
-import type {
-  ListProposalsResult,
-} from "./human-proposals-api.js";
+import type { ListProposalsResult } from "./human-proposals-api.js";
 
 // View model for the human-proposals feature (PKG-100, AC6). Pure
 // derivations: the inbox rows, the generic JSON document diff (no
@@ -22,11 +20,7 @@ export interface DiffEntry {
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value)
-  );
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function sameLeaf(a: unknown, b: unknown): boolean {

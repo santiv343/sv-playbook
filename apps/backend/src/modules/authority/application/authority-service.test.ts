@@ -46,7 +46,12 @@ interface Fixture {
   readonly setAmendOutcome: (
     outcome:
       | { ok: true; output: unknown }
-      | { ok: false; reason: "stale"; currentVersion: number; currentDigest: string },
+      | {
+          ok: false;
+          reason: "stale";
+          currentVersion: number;
+          currentDigest: string;
+        },
   ) => void;
 }
 
@@ -84,8 +89,7 @@ function testDefinitions(): OperationDefinition[] {
         .strict(),
       output: z.object({ done: z.boolean() }),
       problems: [],
-      extractDocument: (input) =>
-        (input as { payload: unknown }).payload,
+      extractDocument: (input) => (input as { payload: unknown }).payload,
     },
     {
       id: "delivery.start-task",
@@ -222,7 +226,10 @@ function agentFor(
   };
 }
 
-const HUMAN: OperationPrincipal = { kind: "human", sessionId: HUMAN_SESSION_ID };
+const HUMAN: OperationPrincipal = {
+  kind: "human",
+  sessionId: HUMAN_SESSION_ID,
+};
 
 async function proposeAmend(
   service: AuthorityService,
@@ -327,7 +334,10 @@ describe("revokeGrant", () => {
   it("a stale expected version or a double revoke is a typed conflict", async () => {
     const fixture = createFixture();
     const grant = await createPlannerGrant(fixture.service);
-    await fixture.service.revokeGrant({ grantId: grant.id, expectedVersion: 1 });
+    await fixture.service.revokeGrant({
+      grantId: grant.id,
+      expectedVersion: 1,
+    });
     const again = await fixture.service.revokeGrant({
       grantId: grant.id,
       expectedVersion: 1,
@@ -478,7 +488,9 @@ describe("executeOperation — authority matrix (contract §4)", () => {
     });
     expect(revoked).toEqual({ ok: false, reason: "grant-invalid" });
 
-    const partial = await createPlannerGrant(fixture.service, ["projects.list"]);
+    const partial = await createPlannerGrant(fixture.service, [
+      "projects.list",
+    ]);
     const uncovered = await fixture.service.executeOperation({
       principal: agentFor(partial.id),
       operationId: "projects.intent.amend",
@@ -591,7 +603,10 @@ describe("confirmProposal (REQ-009)", () => {
     const fixture = createFixture();
     const grant = await createPlannerGrant(fixture.service);
     const proposal = await proposeAmend(fixture.service, grant.id);
-    await fixture.service.revokeGrant({ grantId: grant.id, expectedVersion: 1 });
+    await fixture.service.revokeGrant({
+      grantId: grant.id,
+      expectedVersion: 1,
+    });
     const result = await fixture.service.confirmProposal({
       proposalId: proposal.id,
       digest: proposal.digest,

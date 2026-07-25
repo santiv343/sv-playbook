@@ -29,10 +29,7 @@ import {
 // problem URN (the machine contract), not by prose.
 
 export type ProposalsFailureReason =
-  | "unauthenticated"
-  | "unavailable"
-  | "not-found"
-  | "invalid-request";
+  "unauthenticated" | "unavailable" | "not-found" | "invalid-request";
 
 export type ProposalsFailure = {
   readonly ok: false;
@@ -40,8 +37,7 @@ export type ProposalsFailure = {
 };
 
 export type ListProposalsResult =
-  | { readonly ok: true; readonly proposals: HumanProposal[] }
-  | ProposalsFailure;
+  { readonly ok: true; readonly proposals: HumanProposal[] } | ProposalsFailure;
 
 export type ProposalDetailResult =
   | { readonly ok: true; readonly detail: HumanProposalDetailResponse }

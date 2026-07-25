@@ -35,7 +35,9 @@ function validateDefinition(
     );
   }
   if (seen.has(definition.id)) {
-    throw new RegistryDefinitionError(`duplicate operation id: ${definition.id}`);
+    throw new RegistryDefinitionError(
+      `duplicate operation id: ${definition.id}`,
+    );
   }
   if (definition.summary.trim().length === 0) {
     throw new RegistryDefinitionError(
@@ -105,6 +107,7 @@ export function createOperationRegistry(
     list: () => sorted,
     get: (id) => byId.get(id),
     describe: (id) => descriptors.get(id),
-    describeAll: () => sorted.map((definition) => descriptors.get(definition.id)!),
+    describeAll: () =>
+      sorted.map((definition) => descriptors.get(definition.id)!),
   };
 }

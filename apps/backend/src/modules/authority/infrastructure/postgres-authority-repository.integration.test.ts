@@ -257,9 +257,9 @@ describe.runIf(FILE_URL)("authority postgres adapter (integration)", () => {
     ).rejects.toThrow(/human_proposals_pending_consistency_check/);
 
     // Filters.
-    expect(await repository.listProposals({ status: "confirmed" })).toHaveLength(
-      1,
-    );
+    expect(
+      await repository.listProposals({ status: "confirmed" }),
+    ).toHaveLength(1);
     expect(await repository.listProposals({ status: "pending" })).toHaveLength(
       0,
     );

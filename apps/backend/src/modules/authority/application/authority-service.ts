@@ -131,9 +131,7 @@ export interface AuthorityTransactionContext {
 // The mutation+events transaction boundary: everything a use case does in
 // one call commits or rolls back together, under the event writer lock.
 export interface AuthorityRunner {
-  run<T>(
-    mutate: (ctx: AuthorityTransactionContext) => Promise<T>,
-  ): Promise<T>;
+  run<T>(mutate: (ctx: AuthorityTransactionContext) => Promise<T>): Promise<T>;
 }
 
 export type OperationExecutionOutcome =
@@ -396,7 +394,8 @@ export function createAuthorityService(
   function mapOutcome(
     outcome: OperationExecutionOutcome,
   ): ExecuteOperationResult {
-    if (outcome.ok) return { ok: true, kind: "executed", output: outcome.output };
+    if (outcome.ok)
+      return { ok: true, kind: "executed", output: outcome.output };
     if (outcome.reason === "stale") {
       return {
         ok: false,
@@ -535,9 +534,8 @@ export function createAuthorityService(
         // AC2: never execute — create the typed proposal. The CAS version
         // comes from the validated input (human-required ⇒ idempotency cas,
         // enforced by the registry).
-        const expectedVersion = (
-          parsed.data as { expectedVersion?: unknown }
-        ).expectedVersion;
+        const expectedVersion = (parsed.data as { expectedVersion?: unknown })
+          .expectedVersion;
         if (
           typeof expectedVersion !== "number" ||
           !Number.isInteger(expectedVersion) ||
@@ -611,7 +609,9 @@ export function createAuthorityService(
         proposal = await expireProposal(proposal, "ttl");
       }
       const definition = registry.get(proposal.operationId);
-      const descriptor = definition ? registry.describe(definition.id) : undefined;
+      const descriptor = definition
+        ? registry.describe(definition.id)
+        : undefined;
       if (!definition || !descriptor) {
         throw new Error(
           `proposal ${proposal.id} references unknown operation ${proposal.operationId}`,

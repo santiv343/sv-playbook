@@ -30,7 +30,9 @@ describe("diffJsonDocuments", () => {
       { a: { b: 1, c: 2 } },
       { a: { b: 1, c: 3 } },
     );
-    expect(diff).toEqual([{ path: "a.c", kind: "changed", before: 2, after: 3 }]);
+    expect(diff).toEqual([
+      { path: "a.c", kind: "changed", before: 2, after: 3 },
+    ]);
     expect(diffJsonDocuments({ a: 1 }, { a: 1 })).toEqual([]);
   });
 
