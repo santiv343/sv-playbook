@@ -228,6 +228,14 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       allowedOrigins: deps.modules.auth.allowedOrigins,
     }),
   );
+  await app.register(
+    createAuthorityPlugin({
+      service: deps.modules.authority.service,
+      registry: deps.modules.authority.registry,
+      authorizer: deps.modules.identity,
+      allowedOrigins: deps.modules.auth.allowedOrigins,
+    }),
+  );
   registerEventStreamRoutes(app, {
     db: deps.modules.database,
     authorizer: createEventStreamAuthorizer(deps.modules.identity),
