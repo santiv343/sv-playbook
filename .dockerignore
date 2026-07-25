@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+.git
+.github
+.worktrees
+.tmp
+.tmp-*
+docs
+scripts
+**/*.log
+.claude
+.superpowers
+.svp
+AGENTS.md
+CLAUDE.md
+CONTEXT.md

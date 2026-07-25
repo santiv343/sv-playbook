@@ -1,0 +1,86 @@
+# sv-playbook target v1 — canonical local deployment (HJ-014).
+#
+# Services:
+#   postgres     — the only Operational Store (contract §2)
+#   backend      — Fastify API + same-origin frontend build
+#   frontend-dev — (profile) Vite dev server with /api proxy to backend
+#
+# Commands:
+#   docker compose up -d --build            # start postgres + backend
+#   docker compose run --rm backend \
+#     node apps/backend/dist/platform/postgres/migrate.js   # run migrations
+#   docker compose --profile frontend-dev up -d --build     # add vite dev
+#   docker compose down                     # stop (volume keeps Postgres data)
+#   docker compose down -v                  # stop AND delete Postgres data
+#
+# Recovery — Docker daemon unavailable:
+#   If any compose command fails with "error during connect ... docker daemon"
+#   (or "cannot connect to the Docker daemon"), the Docker engine is stopped.
+#   Recovery: start Docker Desktop (Windows/macOS) or `systemctl start docker`
+#   (Linux), wait for `docker version` to show the Server section, then re-run
+#   the command. No compose state is lost while the daemon is down.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: svp
+      POSTGRES_PASSWORD: svp
+      POSTGRES_DB: svp
+    ports:
+      # Host port 15432 avoids clashing with other local Postgres instances.
+      - "15432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U svp -d svp"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SVP_DATABASE_URL: postgres://svp:svp@postgres:5432/svp
+      SVP_CONFIG_PATH: /app/config/instance.json
+      SVP_FRONTEND_DIST: /app/apps/frontend/dist
+    ports:
+      # Host port 18080 avoids clashing with other local services on 8080.
+      - "18080:8080"
+    healthcheck:
+      # Readiness-gated: the service is healthy only when config is valid,
+      # Postgres is reachable and migrations are current.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8080/api/health/ready').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+  frontend-dev:
+    profiles: ["frontend-dev"]
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    depends_on:
+      - backend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8080
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/frontend:/app/apps/frontend
+      - ./packages/contracts:/app/packages/contracts
+
+volumes:
+  postgres-data:
