@@ -17,7 +17,7 @@ integration branch.
 |---|---|---|---|
 | `PKG-000` | integrated | 386f1bf | receipts/PKG-000.md |
 | `PKG-010` | integrated | c1c36a4 | receipts/PKG-010.md |
-| `PKG-020` | ready | — | — |
+| `PKG-020` | integrated | 7285482 | receipts/PKG-020.md |
 | `PKG-022` | ready | — | — |
 | `PKG-021` | pending | — | — |
 | `PKG-029` | pending | — | — |
