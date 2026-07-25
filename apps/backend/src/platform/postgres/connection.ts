@@ -13,14 +13,18 @@ export type Database = Kysely<DatabaseSchema>;
 const CONNECTION_TIMEOUT_MS = 2000;
 
 export function createDatabase(databaseUrl: string): Database {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+  });
+  // pg emits 'error' on idle pool clients when the server drops their
+  // connection (e.g. postgres stops). Without a listener the event crashes
+  // the process and takes liveness down with it (caught by PKG-010-AC1
+  // evidence). The pool discards the dead client; the next query reconnects.
+  pool.on("error", () => {});
   return new Kysely<DatabaseSchema>({
-    dialect: new PostgresDialect({
-      pool: new pg.Pool({
-        connectionString: databaseUrl,
-        max: 5,
-        connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-      }),
-    }),
+    dialect: new PostgresDialect({ pool }),
   });
 }
 
