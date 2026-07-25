@@ -1,6 +1,7 @@
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 
+import type { ArtifactsTable } from "../../modules/artifacts/infrastructure/artifacts-database.js";
 import type {
   DelegationGrantsTable,
   HumanProposalsTable,
@@ -32,6 +33,7 @@ export interface DatabaseSchema extends JobsDatabaseSchema {
   human_proposals: HumanProposalsTable;
   conversations: ConversationsTable;
   conversation_messages: ConversationMessagesTable;
+  artifacts: ArtifactsTable;
 }
 
 export type Database = Kysely<DatabaseSchema>;

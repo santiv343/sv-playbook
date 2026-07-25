@@ -85,6 +85,7 @@ describe.runIf(FILE_URL)("schema budget (integration)", () => {
       // in schema-budget.ts in the same change.
       expect(application).toEqual([
         "app_events",
+        "artifacts",
         "conversation_messages",
         "conversations",
         "delegation_grants",
