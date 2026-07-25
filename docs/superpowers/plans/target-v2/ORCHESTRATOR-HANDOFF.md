@@ -6,11 +6,11 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (RELEVO — post wave 7 integrada, S1 cerrado, wave 8 sin despachar)
+## Estado al 2026-07-25 (RELEVO — post wave 8 integrada, wave 9 sin despachar)
 
-**Último HEAD de `target-v2/integration`:** `0fe5680` (chore: PKG-109
-integrated; S1 gate closed; PKG-200 ready). **16/30 packages integrados.**
-**S1 (Slice 1) cerrado.** Ver STATUS.md para el dato vivo.
+**Último HEAD de `target-v2/integration`:** `b32ee43` (chore: PKG-200
+integrated; PKG-201/202 ready). **17/30 packages integrados.** S1 cerrado.
+Ver STATUS.md para el dato vivo.
 
 ### Wave 6 — INTEGRADA (PKG-103 + PKG-104, paralelo)
 
@@ -71,12 +71,33 @@ integrated; S1 gate closed; PKG-200 ready). **16/30 packages integrados.**
   Verify verde con PG real en el SHA rebasado, incluyendo el fixture
   live-OpenCode (binario presente). **S1 cerrado.**
 
-### Wave 8 — LISTA PARA DESPACHAR
+### Wave 8 — INTEGRADA (PKG-200)
 
-- **PKG-200** (planning model, blocker 109 ✓): artifact `planning-cycle-v1`
-  (§14). Ver `PKG-200-planning-model.md`. Worktree por crear:
-  `.worktrees/target-v2/pkg-200`, rama `target-v2/pkg-200-planning`, base
-  `0fe5680`. Single-package wave.
+- **PKG-200** `8f2f362` (post-rebase): tabla `artifacts` (migration `060`,
+  budget 13), artifact immutable (trigger + no UPDATE), `planning-cycle-v1`
+  (stages `intent-snapshot|planned|refuted|decided`), stale-on-intent-amend,
+  digest single-source (`json-canonicalize` cross-test contracts↔backend).
+  **Review independiente** found 3 (escalados por el orquestador): (1) AC4 —
+  stage vocab sólo validado en app, no DB CHECK → amend migration 060
+  (`CHECK ... value->>'stage' IN (...)`, negative test); (2) PRINCIPLE-011 —
+  contracts re-implementaba canonicalization → unificado a json-canonicalize +
+  cross-equivalence; (3) PRINCIPLE-002 — sin RED evidence → añadido. Aprobado
+  ronda 2. Rebase limpio; verify verde con PG.
+
+### Wave 9 — LISTA PARA DESPACHAR (paralelo, scopes disjuntos)
+
+- **PKG-201** (planner, blocker 200 ✓): role `planner`, `requestPlanning`
+  delegable, job agent-turn → structured planning output → runtime valida →
+  artifact `planned`. NO materializa/acepta. Ver `PKG-201-planner.md`.
+- **PKG-202** (refuter, blocker 200 ✓): role `refuter`, session/attempt
+  INDEPENDIENTE del planner, `requestRefutation` delegable, structured
+  findings → artifact `refuted` (preserva plan). Ver `PKG-202-refuter.md`.
+- Worktrees por crear: `.worktrees/target-v2/pkg-201` (rama
+  `target-v2/pkg-201-planner`) y `pkg-202` (`target-v2/pkg-202-refuter`),
+  base `b32ee43`. Sin tablas nuevas (ambos reusan `artifacts`); seam
+  compartido sólo `contracts/package.json` (subpaths `./planning/planner` +
+  `./planning/refuter`, unión alfabética). NO tocan composition roots
+  (PKG-209 S2 gate registra operations/plugins).
 
 ### Lecciones de integración (waves 2 y 5)
 
