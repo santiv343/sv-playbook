@@ -31,6 +31,18 @@ checkpoint HITL (PKG-309) o antes si quiere decidirla.
 
 - **Wave 5 = PKG-100 (authority registry) + PKG-101 (job engine) + PKG-102
   (conversations) en PARALELO** (blocker común: PKG-029, scopes disjuntos).
+  **Worktrees YA creados** (base `c21418e`): `.worktrees/target-v2/pkg-100`
+  (rama `target-v2/pkg-100-authority`), `pkg-101` (`target-v2/pkg-101-jobs`),
+  `pkg-102` (`target-v2/pkg-102-conversations`). Los briefs de dispatch
+  están escritos en el historial de la sesión anterior; si se retoma en
+  frío, reconstruirlos desde cada PKG + PACKAGE-GUIDE + este patrón:
+  lectura obligatoria (AGENTS.md, contract, PACKAGE-GUIDE, su PKG, manifest,
+  receipts de blockers), write scope estricto del PKG, TDD RED→GREEN con
+  evidencia literal, receipt en `receipts/PKG-xxx.md`, snapshot de
+  `migrator.test.ts` y subpath de contracts = desviaciones precedentes
+  aceptadas (cambios mínimos y aditivos, el integrador resuelve la unión),
+  prohibido STATUS.md/composition roots/root manifests/CI.
+  Primer intento de dispatch: 403 cuota del provider agotada. Reintentar.
 - Después wave 6: PKG-103 (blockers 101+102), PKG-104 (blockers 100+101).
   Wave 7: PKG-109 (S1 gate).
 
