@@ -73,9 +73,11 @@ describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
         WHERE table_schema = 'public' ORDER BY table_name
       `.execute(db);
       const names = result.rows.map((r) => r.table_name);
-      // human_sessions: PKG-020 (identity). kysely_*: migrator metadata,
-      // reported separately from the schema budget (contract §6).
+      // app_events: PKG-022 (migration 012). human_sessions: PKG-020
+      // (identity, migration 010). kysely_*: migrator metadata, reported
+      // separately from the schema budget (contract §6).
       expect(names).toEqual([
+        "app_events",
         "human_sessions",
         "kysely_migration",
         "kysely_migration_lock",

@@ -66,7 +66,8 @@ async function startServer(
 }
 
 // Reads up to `count` SSE events from a streaming response body; returns
-// early (with fewer events) after `settleMs` without another event.
+// early once at least one event arrived and no further PRODUCT event shows
+// up for `settleMs` (keepalive comments do not reset that clock).
 async function readSseEvents(
   body: ReadableStream<Uint8Array>,
   count: number,
@@ -76,18 +77,16 @@ async function readSseEvents(
   const decoder = new TextDecoder();
   const events: AppEvent[] = [];
   let buffer = "";
-  const deadline = Date.now() + 5000;
+  let lastEventAt = 0;
+  const deadline = Date.now() + 4000;
   try {
     while (events.length < count && Date.now() < deadline) {
+      if (events.length > 0 && Date.now() - lastEventAt >= settleMs) break;
       const result = await Promise.race([
         reader.read(),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 700)),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 200)),
       ]);
-      if (result === null) {
-        if (events.length > 0 && buffer.trim() === "") break;
-        if (Date.now() + settleMs > deadline) break;
-        continue;
-      }
+      if (result === null) continue;
       if (result.done) break;
       buffer += decoder.decode(result.value, { stream: true });
       let index: number;
@@ -101,6 +100,7 @@ async function readSseEvents(
           .join("\n");
         if (data.length > 0) {
           events.push(appEventSchema.parse(JSON.parse(data)));
+          lastEventAt = Date.now();
         }
       }
     }
