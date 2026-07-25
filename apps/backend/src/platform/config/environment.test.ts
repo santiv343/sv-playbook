@@ -4,6 +4,8 @@ import { loadEnvironment } from "./environment.js";
 
 const BASE_ENV = {
   SVP_DATABASE_URL: "postgres://svp:svp@localhost:5432/svp",
+  SVP_BOOTSTRAP_TOKEN: "bootstrap-token-with-at-least-32-characters",
+  SVP_ALLOWED_ORIGINS: "http://localhost:18080,http://localhost:5173",
 };
 
 describe("loadEnvironment", () => {
@@ -43,5 +45,68 @@ describe("loadEnvironment", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(JSON.stringify(result.issues)).not.toContain("postgres://");
+  });
+
+  it("requires the bootstrap token secret reference (PKG-029)", () => {
+    const { SVP_BOOTSTRAP_TOKEN: _omit, ...withoutToken } = BASE_ENV;
+    const result = loadEnvironment(withoutToken);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    // The issue names the variable, never a token value.
+    expect(result.issues.join(" ")).toContain("SVP_BOOTSTRAP_TOKEN");
+  });
+
+  it("rejects a weak bootstrap token without echoing it", () => {
+    const result = loadEnvironment({
+      ...BASE_ENV,
+      SVP_BOOTSTRAP_TOKEN: "weak",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(JSON.stringify(result.issues)).not.toContain("weak");
+  });
+
+  it("requires allowed origins and parses them as a list", () => {
+    const result = loadEnvironment(BASE_ENV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.environment.allowedOrigins).toEqual([
+      "http://localhost:18080",
+      "http://localhost:5173",
+    ]);
+    const { SVP_ALLOWED_ORIGINS: _omit, ...withoutOrigins } = BASE_ENV;
+    expect(loadEnvironment(withoutOrigins).ok).toBe(false);
+  });
+
+  it("applies auth wiring defaults exactly once (PKG-029)", () => {
+    const result = loadEnvironment(BASE_ENV);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.environment.secureCookies).toBe(false);
+    expect(result.environment.sessionTtlMs).toBe(86_400_000);
+  });
+
+  it("honours explicit auth wiring overrides", () => {
+    const result = loadEnvironment({
+      ...BASE_ENV,
+      SVP_SECURE_COOKIES: "true",
+      SVP_SESSION_TTL_MS: "3600000",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.environment.secureCookies).toBe(true);
+    expect(result.environment.sessionTtlMs).toBe(3_600_000);
+  });
+
+  it("never exposes the bootstrap token in the error view", () => {
+    const result = loadEnvironment({
+      ...BASE_ENV,
+      SVP_ALLOWED_ORIGINS: 123 as never,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(JSON.stringify(result.issues)).not.toContain(
+      "bootstrap-token-with-at-least-32-characters",
+    );
   });
 });
