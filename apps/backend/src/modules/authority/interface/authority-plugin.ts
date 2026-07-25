@@ -12,10 +12,14 @@ import {
   rejectHumanProposalRequestSchema,
   STALE_VERSION_RECOVERY_HINT,
   type ConfirmHumanProposalResponse,
+  type DigestMismatchProblem,
+  type GrantInvalidProblem,
   type HumanProposal,
   type HumanProposalDetailResponse,
   type ListHumanProposalsResponse,
+  type ProposalNotPendingProblem,
   type RejectHumanProposalResponse,
+  type StaleVersionProblem,
 } from "@sv-playbook/contracts/authority";
 import type { ListOperationsResponse } from "@sv-playbook/contracts/operations";
 import { PROJECTS_PROBLEM_TYPES } from "@sv-playbook/contracts/projects";
@@ -231,8 +235,8 @@ export function createAuthorityPlugin(
           switch (confirmed.reason) {
             case "not-found":
               return sendProposalNotFound(reply);
-            case "not-pending":
-              return sendProblem(reply, {
+            case "not-pending": {
+              const problem: ProposalNotPendingProblem = {
                 type: AUTHORITY_PROBLEM_TYPES.proposalNotPending,
                 title: "Human proposal is not pending",
                 status: 409,
@@ -240,9 +244,11 @@ export function createAuthorityPlugin(
                 currentStatus: confirmed.currentStatus,
                 recoveryHint: PROPOSAL_NOT_PENDING_RECOVERY_HINT,
                 observedAt: new Date().toISOString(),
-              });
-            case "digest-mismatch":
-              return sendProblem(reply, {
+              };
+              return sendProblem(reply, problem);
+            }
+            case "digest-mismatch": {
+              const problem: DigestMismatchProblem = {
                 type: AUTHORITY_PROBLEM_TYPES.digestMismatch,
                 title: "Digest mismatch",
                 status: 409,
@@ -250,9 +256,11 @@ export function createAuthorityPlugin(
                   "The presented digest or version does not match the proposal exactly. Nothing was executed.",
                 recoveryHint: DIGEST_MISMATCH_RECOVERY_HINT,
                 observedAt: new Date().toISOString(),
-              });
-            case "grant-invalid":
-              return sendProblem(reply, {
+              };
+              return sendProblem(reply, problem);
+            }
+            case "grant-invalid": {
+              const problem: GrantInvalidProblem = {
                 type: AUTHORITY_PROBLEM_TYPES.grantInvalid,
                 title: "Delegation grant is no longer valid",
                 status: 409,
@@ -260,9 +268,11 @@ export function createAuthorityPlugin(
                   "The grant behind this proposal was revoked or expired. Nothing was executed.",
                 recoveryHint: GRANT_INVALID_RECOVERY_HINT,
                 observedAt: new Date().toISOString(),
-              });
-            case "stale":
-              return sendProblem(reply, {
+              };
+              return sendProblem(reply, problem);
+            }
+            case "stale": {
+              const problem: StaleVersionProblem = {
                 type: AUTHORITY_PROBLEM_TYPES.staleVersion,
                 title: "Proposal is stale",
                 status: 409,
@@ -271,7 +281,9 @@ export function createAuthorityPlugin(
                 currentVersion: confirmed.currentVersion,
                 recoveryHint: STALE_VERSION_RECOVERY_HINT,
                 observedAt: new Date().toISOString(),
-              });
+              };
+              return sendProblem(reply, problem);
+            }
             case "target-not-found":
               return sendProblem(reply, {
                 type: PROJECTS_PROBLEM_TYPES.projectNotFound,
@@ -315,7 +327,7 @@ export function createAuthorityPlugin(
           if (rejected.reason === "not-found") {
             return sendProposalNotFound(reply);
           }
-          return sendProblem(reply, {
+          const problem: ProposalNotPendingProblem = {
             type: AUTHORITY_PROBLEM_TYPES.proposalNotPending,
             title: "Human proposal is not pending",
             status: 409,
@@ -323,7 +335,8 @@ export function createAuthorityPlugin(
             currentStatus: rejected.currentStatus,
             recoveryHint: PROPOSAL_NOT_PENDING_RECOVERY_HINT,
             observedAt: new Date().toISOString(),
-          });
+          };
+          return sendProblem(reply, problem);
         }
         const body: RejectHumanProposalResponse = {
           proposal: toProposalView(rejected.proposal),

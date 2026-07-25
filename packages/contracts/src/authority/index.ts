@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { problemDetailsSchema } from "@sv-playbook/contracts/health";
 import {
   operationDescriptorSchema,
   operationIdSchema,
@@ -262,3 +263,29 @@ export const STALE_VERSION_RECOVERY_HINT =
   "The target version moved after the proposal was created, so the proposal is expired. Ask the agent to re-propose against the current version.";
 export const GRANT_INVALID_RECOVERY_HINT =
   "The delegation grant behind this proposal was revoked or expired. Create a new grant and ask the agent to re-propose.";
+
+// Typed problem bodies the authority feature emits (backend serializes with
+// these types; the frontend parses them to render the recovery action).
+export const proposalNotPendingProblemSchema = problemDetailsSchema.extend({
+  currentStatus: humanProposalStatusSchema,
+  recoveryHint: z.string().min(1),
+});
+export type ProposalNotPendingProblem = z.infer<
+  typeof proposalNotPendingProblemSchema
+>;
+
+export const digestMismatchProblemSchema = problemDetailsSchema.extend({
+  recoveryHint: z.string().min(1),
+});
+export type DigestMismatchProblem = z.infer<typeof digestMismatchProblemSchema>;
+
+export const grantInvalidProblemSchema = problemDetailsSchema.extend({
+  recoveryHint: z.string().min(1),
+});
+export type GrantInvalidProblem = z.infer<typeof grantInvalidProblemSchema>;
+
+export const staleVersionProblemSchema = problemDetailsSchema.extend({
+  currentVersion: z.number().int().positive(),
+  recoveryHint: z.string().min(1),
+});
+export type StaleVersionProblem = z.infer<typeof staleVersionProblemSchema>;

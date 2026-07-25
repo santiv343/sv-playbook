@@ -206,11 +206,14 @@ describe.runIf(FILE_URL)("authority plugin against real Postgres (PKG-100)", () 
       },
     ];
     for (const route of routes) {
-      const res = await built.app.inject({
-        method: route.method,
-        url: route.url,
-        payload: route.method === "POST" ? {} : undefined,
-      });
+      const res =
+        route.method === "POST"
+          ? await built.app.inject({
+              method: route.method,
+              url: route.url,
+              payload: {},
+            })
+          : await built.app.inject({ method: route.method, url: route.url });
       expect(res.statusCode).toBe(401);
       expect(res.headers["content-type"]).toContain(
         "application/problem+json",

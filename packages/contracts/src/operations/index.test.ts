@@ -11,7 +11,6 @@ import {
   operationAuthorityClassSchema,
   operationDescriptorSchema,
   operationIdSchema,
-  operationProblemSchema,
   sha256DigestSchema,
 } from "./index.js";
 
