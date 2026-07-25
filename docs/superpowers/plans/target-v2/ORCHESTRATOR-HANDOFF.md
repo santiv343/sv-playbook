@@ -6,7 +6,25 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (post wave 2)
+## Estado al 2026-07-25 (post wave 3)
+
+(Entrada anterior: post wave 2. Wave 3 integró PKG-021 — ver tabla.)
+
+| PKG-021 | `ab81927` | Project/intent. Aprobado ronda 1. Observaciones menores: puntero active reversible por SQL directo (monotonía no mecanizada); NUL byte en intent → 500 no tipado en vez de 422. Candidatas a hardening en PKG-029 o posterior. |
+
+### En curso / siguiente (actualizado post wave 3)
+
+- **Wave 4 = PKG-029 (S0 acceptance gate)**, `ready`. Es el integration
+  package del slice S0: dueño de composition roots, route tables globales,
+  schema budget y E2E del slice. Debe: registrar plugins auth/events/projects,
+  wiring `SVP_BOOTSTRAP_TOKEN`/`secureCookies`/`allowedOrigins`/`sessionTtlMs`,
+  extender `DatabaseSchema` (elimina casts `asIdentityDb`/`asEventDatabase`/
+  `asProjectsDatabase`), regularizar phantom deps (root manifests), eliminar
+  el cookie-parsing duplicado del plugin projects (condición de aceptación
+  dejada por el review de PKG-021), auth de ready/config endpoints.
+- Después: wave 5 = PKG-100, PKG-101, PKG-102 en paralelo (blocker: PKG-029).
+
+<details><summary>Estado anterior (post wave 2)</summary>
 
 - Repo: `C:/Users/santi/Desktop/projects/sv-playbook` (checkout principal en
   rama `docs/arch-simplification-audit-2026-07-23`, PR #209 OPEN — no tocarla
@@ -99,3 +117,5 @@ reemplaza a esos; sólo registra el estado operativo de la orquestación.
   `AgentExecutionPort` cuando toque.
 
 ## Stop conditions activadas: ninguna hasta ahora.
+
+</details>
