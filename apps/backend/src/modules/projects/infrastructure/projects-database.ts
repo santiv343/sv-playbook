@@ -31,8 +31,7 @@ export interface ProjectsDatabaseSchema {
 
 export type ProjectsDatabase = Kysely<ProjectsDatabaseSchema>;
 export type ProjectsExecutor =
-  | Kysely<ProjectsDatabaseSchema>
-  | Transaction<ProjectsDatabaseSchema>;
+  Kysely<ProjectsDatabaseSchema> | Transaction<ProjectsDatabaseSchema>;
 
 // Until the integration package extends DatabaseSchema with the projects
 // tables, these casts are the documented seam (same pattern as PKG-020's

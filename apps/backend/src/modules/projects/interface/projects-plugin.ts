@@ -13,11 +13,7 @@ import {
   type IntentConflictProblem,
   type ListProjectsResponse,
 } from "@sv-playbook/contracts/projects";
-import type {
-  FastifyPluginAsync,
-  FastifyReply,
-  FastifyRequest,
-} from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 
 import { sendProblem } from "../../../platform/http/problem.js";
 import {

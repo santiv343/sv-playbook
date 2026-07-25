@@ -75,7 +75,9 @@ describe("intentVersionSchema", () => {
   });
 
   it("rejects an empty reason (every version says why it exists)", () => {
-    expect(() => intentVersionSchema.parse({ ...version1, reason: "" })).toThrow();
+    expect(() =>
+      intentVersionSchema.parse({ ...version1, reason: "" }),
+    ).toThrow();
   });
 });
 
@@ -116,7 +118,11 @@ describe("request/response bodies", () => {
 
   it("amendIntentRequestSchema requires a human reason", () => {
     expect(() =>
-      amendIntentRequestSchema.parse({ expectedVersion: 1, payload, reason: "" }),
+      amendIntentRequestSchema.parse({
+        expectedVersion: 1,
+        payload,
+        reason: "",
+      }),
     ).toThrow();
   });
 
@@ -143,7 +149,10 @@ describe("request/response bodies", () => {
       intent: version1,
     });
     expect(
-      amendIntentResponseSchema.parse({ previous: version1, current: version2 }),
+      amendIntentResponseSchema.parse({
+        previous: version1,
+        current: version2,
+      }),
     ).toEqual({ previous: version1, current: version2 });
     const list = listProjectsResponseSchema.parse({
       projects: [{ ...project, activeIntentDigest: DIGEST }],

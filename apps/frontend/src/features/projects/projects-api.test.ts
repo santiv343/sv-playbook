@@ -99,7 +99,9 @@ describe("createProject", () => {
   it("posts name + intent and parses the created pair", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(jsonResponse(201, { project: PROJECT, intent: INTENT }));
+      .mockResolvedValue(
+        jsonResponse(201, { project: PROJECT, intent: INTENT }),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const result = await createProject({
       name: "sv-playbook",
@@ -145,9 +147,7 @@ describe("submitAmendment", () => {
     const current = { ...INTENT, version: 2, parentVersion: 1 };
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(
-        jsonResponse(201, { previous: INTENT, current }),
-      );
+      .mockResolvedValue(jsonResponse(201, { previous: INTENT, current }));
     vi.stubGlobal("fetch", fetchMock);
     const result = await submitAmendment(PROJECT.id, {
       expectedVersion: 1,

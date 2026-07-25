@@ -32,7 +32,8 @@ const CONFLICT: IntentConflictProblem = {
   currentVersion: 2,
   currentDigest: "b".repeat(64),
   currentPayload: { goal: "someone else won", context: "local-first" },
-  recoveryHint: "Refetch and retry with expectedVersion set to the current version.",
+  recoveryHint:
+    "Refetch and retry with expectedVersion set to the current version.",
 };
 
 function render(state: Parameters<typeof ProjectIntentView>[0]["state"]) {

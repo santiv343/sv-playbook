@@ -159,7 +159,9 @@ describe.runIf(FILE_URL)(
         `.execute(db);
         expect(counts.rows[0]).toEqual({ projects: 1, intents: 1, events: 1 });
 
-        const event = await sql<{ payload: { projectId: string; digest: string } }>`
+        const event = await sql<{
+          payload: { projectId: string; digest: string };
+        }>`
           SELECT payload FROM app_events WHERE event_type = 'ProjectCreated'
         `.execute(db);
         expect(event.rows[0]!.payload.projectId).toBe(body.project.id);
@@ -205,7 +207,9 @@ describe.runIf(FILE_URL)(
           currentVersion: number;
           recoveryHint: string;
         };
-        expect(conflict.type).toBe("urn:sv-playbook:problem:intent-version-conflict");
+        expect(conflict.type).toBe(
+          "urn:sv-playbook:problem:intent-version-conflict",
+        );
         expect(conflict.currentVersion).toBe(2);
         expect(conflict.recoveryHint).toContain("expectedVersion");
 
@@ -222,7 +226,9 @@ describe.runIf(FILE_URL)(
           url: `/api/projects/${projectId}/intent`,
           headers: { cookie },
         });
-        expect((active.json() as { intent: { version: number } }).intent.version).toBe(2);
+        expect(
+          (active.json() as { intent: { version: number } }).intent.version,
+        ).toBe(2);
       } finally {
         await app.close();
         await destroyDatabase(db);
@@ -288,7 +294,10 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC4: a restarted backend resumes the same active version", async () => {
       const db1 = createDatabase(FILE_URL!);
-      const { app: app1, identity: identity1 } = await createApp(db1, TOKEN_AC4);
+      const { app: app1, identity: identity1 } = await createApp(
+        db1,
+        TOKEN_AC4,
+      );
       let cookie: string;
       let projectId: string;
       let digestV1: string;

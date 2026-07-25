@@ -118,7 +118,10 @@ describe("projects plugin (http surface)", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/projects",
-      headers: { cookie: cookieHeader(GOOD_TOKEN), origin: "https://evil.example" },
+      headers: {
+        cookie: cookieHeader(GOOD_TOKEN),
+        origin: "https://evil.example",
+      },
       payload: { name: "sv-playbook", intent: INTENT_V1 },
     });
     expect(response.statusCode).toBe(403);

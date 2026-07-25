@@ -45,7 +45,8 @@ const CONFLICT: IntentConflictProblem = {
   currentVersion: 2,
   currentDigest: "b".repeat(64),
   currentPayload: { goal: "v2 goal", context: "local-first" },
-  recoveryHint: "Refetch and retry with expectedVersion set to the current version.",
+  recoveryHint:
+    "Refetch and retry with expectedVersion set to the current version.",
 };
 
 describe("deriveProjectsView", () => {
@@ -104,9 +105,9 @@ describe("draft <-> payload", () => {
       context: "c",
       constraints: ["a", "b"],
     });
-    expect(payloadFromDraft({ goal: "g", context: "", constraints: "" })).toEqual(
-      { goal: "g" },
-    );
+    expect(
+      payloadFromDraft({ goal: "g", context: "", constraints: "" }),
+    ).toEqual({ goal: "g" });
   });
 });
 
@@ -120,9 +121,7 @@ describe("diffIntentPayloads", () => {
       { field: "goal", from: "old", to: "new" },
       { field: "constraints", from: "a", to: "a\nb" },
     ]);
-    expect(
-      diffIntentPayloads({ goal: "same" }, { goal: "same" }),
-    ).toEqual([]);
+    expect(diffIntentPayloads({ goal: "same" }, { goal: "same" })).toEqual([]);
   });
 });
 
@@ -142,7 +141,11 @@ describe("intent editor state (AC5: conflict never loses the draft)", () => {
     const initial = createIntentEditorState(INTENT_V1);
     const editing = {
       ...initial,
-      draft: { goal: "my careful draft", context: "do not lose", constraints: "x" },
+      draft: {
+        goal: "my careful draft",
+        context: "do not lose",
+        constraints: "x",
+      },
       reason: "human reason",
     };
     const after = applyAmendResult(editing, {
