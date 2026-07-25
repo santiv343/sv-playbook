@@ -65,7 +65,8 @@ export const JOB_EVENT_TYPES = {
   jobStepStatusChanged: "JobStepStatusChanged",
   jobEffectAmbiguous: "JobEffectAmbiguous",
 } as const;
-export type JobEventType = (typeof JOB_EVENT_TYPES)[keyof typeof JOB_EVENT_TYPES];
+export type JobEventType =
+  (typeof JOB_EVENT_TYPES)[keyof typeof JOB_EVENT_TYPES];
 export const jobEventTypeSchema = z.enum(Object.values(JOB_EVENT_TYPES));
 
 // --- Read models (REQ-027: source + observedAt on every response) ---

@@ -72,9 +72,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("job_steps")
     .addColumn("id", "uuid", (col) => col.primaryKey())
-    .addColumn("job_id", "uuid", (col) =>
-      col.notNull().references("jobs.id"),
-    )
+    .addColumn("job_id", "uuid", (col) => col.notNull().references("jobs.id"))
     .addColumn("seq", "integer", (col) => col.notNull())
     .addColumn("kind", "text", (col) => col.notNull())
     .addColumn("status", "text", (col) => col.notNull())
@@ -120,9 +118,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       col.primaryKey(),
     )
     .addColumn("event_id", "uuid", (col) => col.notNull().unique())
-    .addColumn("job_id", "uuid", (col) =>
-      col.notNull().references("jobs.id"),
-    )
+    .addColumn("job_id", "uuid", (col) => col.notNull().references("jobs.id"))
     .addColumn("step_id", "uuid", (col) => col.references("job_steps.id"))
     .addColumn("event_type", "text", (col) => col.notNull())
     .addColumn("occurred_at", "timestamptz", (col) =>

@@ -28,7 +28,9 @@ export const TERMINAL_JOB_STEP_STATUSES = [
 // edge exists so the resolution path is already canonical). blocked
 // requeues only through a typed reconciliation (blocked → pending), never
 // by blind retry. cancel is reachable from every non-terminal state.
-export const JOB_TRANSITIONS: Readonly<Record<JobStatus, readonly JobStatus[]>> = {
+export const JOB_TRANSITIONS: Readonly<
+  Record<JobStatus, readonly JobStatus[]>
+> = {
   pending: ["running", "cancelled"],
   running: ["succeeded", "failed", "blocked", "waiting-human", "cancelled"],
   "waiting-human": ["running", "cancelled"],
