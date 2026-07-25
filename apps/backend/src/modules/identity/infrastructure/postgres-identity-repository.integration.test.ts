@@ -1,13 +1,25 @@
+import { randomUUID } from "node:crypto";
+
 import { sql, type Kysely } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createDatabase, destroyDatabase } from "../../../platform/postgres/connection.js";
+import {
+  createDatabase,
+  destroyDatabase,
+  type Database,
+} from "../../../platform/postgres/connection.js";
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
 import type { HumanSessionRecord } from "../domain/session.js";
 import { hashToken } from "../domain/tokens.js";
 import type { IdentityDatabaseSchema } from "./identity-database.js";
 import { createPostgresIdentityRepository } from "./postgres-identity-repository.js";
+
+// PKG-029 extends the platform DatabaseSchema with HumanSessionsTable (the
+// identity-owned slice); until then this cast is the documented seam.
+function asIdentityDb(db: Database): Kysely<IdentityDatabaseSchema> {
+  return db as unknown as Kysely<IdentityDatabaseSchema>;
+}
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -27,9 +39,9 @@ function adminUrl(serverUrl: string): string {
   return url.toString();
 }
 
-function bootstrapRecord(tokenHash: string, id: string): HumanSessionRecord {
+function bootstrapRecord(tokenHash: string): HumanSessionRecord {
   return {
-    id,
+    id: randomUUID(),
     kind: "bootstrap",
     tokenHash,
     createdAt: new Date("2026-07-25T00:00:00.000Z"),
@@ -41,11 +53,10 @@ function bootstrapRecord(tokenHash: string, id: string): HumanSessionRecord {
 
 function sessionRecord(
   tokenHash: string,
-  id: string,
   expiresAt: Date,
 ): HumanSessionRecord {
   return {
-    id,
+    id: randomUUID(),
     kind: "session",
     tokenHash,
     createdAt: new Date("2026-07-25T00:00:00.000Z"),
@@ -103,27 +114,28 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
   it("provisions idempotently and supersedes on a new token", async () => {
     const db = createDatabase(FILE_URL!);
     try {
-      const repo = createPostgresIdentityRepository(
-        db as unknown as Kysely<IdentityDatabaseSchema>,
-      );
+      const repo = createPostgresIdentityRepository(asIdentityDb(db));
       const hash = hashToken("token-one-with-enough-entropy-0123456789");
-      expect(await repo.ensureActiveBootstrap(bootstrapRecord(hash, "b-1"))).toBe(
+      expect(await repo.ensureActiveBootstrap(bootstrapRecord(hash))).toBe(
         "provisioned",
       );
       // Same hash again: no-op (restart-safe).
-      expect(await repo.ensureActiveBootstrap(bootstrapRecord(hash, "b-2"))).toBe(
+      expect(await repo.ensureActiveBootstrap(bootstrapRecord(hash))).toBe(
         "unchanged",
       );
 
       const other = hashToken("token-two-with-enough-entropy-0123456789");
-      expect(
-        await repo.ensureActiveBootstrap(bootstrapRecord(other, "b-3")),
-      ).toBe("provisioned");
+      expect(await repo.ensureActiveBootstrap(bootstrapRecord(other))).toBe(
+        "provisioned",
+      );
       // The previous token is superseded and cannot be redeemed.
       const redeemOld = await repo.redeemBootstrap({
         tokenHash: hash,
         consumedAt: new Date(),
-        session: sessionRecord(hashToken("s-x"), "s-x", new Date(Date.now() + 1000)),
+        session: sessionRecord(
+          hashToken("s-x"),
+          new Date(Date.now() + 1000),
+        ),
       });
       expect(redeemOld).toBe(false);
     } finally {
@@ -134,18 +146,15 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
   it("redeems exactly once even under concurrent redemption (AC1)", async () => {
     const db = createDatabase(FILE_URL!);
     try {
-      const repo = createPostgresIdentityRepository(
-        db as unknown as Kysely<IdentityDatabaseSchema>,
-      );
+      const repo = createPostgresIdentityRepository(asIdentityDb(db));
       const hash = hashToken("token-race-with-enough-entropy-0123456789");
-      await repo.ensureActiveBootstrap(bootstrapRecord(hash, "b-race"));
+      await repo.ensureActiveBootstrap(bootstrapRecord(hash));
 
       const makeInput = (suffix: string) => ({
         tokenHash: hash,
         consumedAt: new Date(),
         session: sessionRecord(
           hashToken(`session-${suffix}`),
-          `s-${suffix}`,
           new Date(Date.now() + 60_000),
         ),
       });
@@ -167,20 +176,18 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
   it("persists revocation and lookup across connections (AC6 durability)", async () => {
     const db1 = createDatabase(FILE_URL!);
     const sessionHash = hashToken("session-durable-token-0123456789abcdef");
+    const durableSession = sessionRecord(
+      sessionHash,
+      new Date(Date.now() + 60_000),
+    );
     try {
-      const repo1 = createPostgresIdentityRepository(
-        db1 as unknown as Kysely<IdentityDatabaseSchema>,
-      );
+      const repo1 = createPostgresIdentityRepository(asIdentityDb(db1));
       const hash = hashToken("token-durable-with-enough-entropy-0123456");
-      await repo1.ensureActiveBootstrap(bootstrapRecord(hash, "b-durable"));
+      await repo1.ensureActiveBootstrap(bootstrapRecord(hash));
       const redeemed = await repo1.redeemBootstrap({
         tokenHash: hash,
         consumedAt: new Date(),
-        session: sessionRecord(
-          sessionHash,
-          "s-durable",
-          new Date(Date.now() + 60_000),
-        ),
+        session: durableSession,
       });
       expect(redeemed).toBe(true);
     } finally {
@@ -191,14 +198,12 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
     // durable state: session retrievable, bootstrap token consumed.
     const db2 = createDatabase(FILE_URL!);
     try {
-      const repo2 = createPostgresIdentityRepository(
-        db2 as unknown as Kysely<IdentityDatabaseSchema>,
-      );
+      const repo2 = createPostgresIdentityRepository(asIdentityDb(db2));
       const found = await repo2.findSessionByTokenHash(sessionHash);
-      expect(found?.id).toBe("s-durable");
+      expect(found?.id).toBe(durableSession.id);
       expect(found?.revokedAt).toBeNull();
 
-      await repo2.revokeSession("s-durable", new Date());
+      await repo2.revokeSession(durableSession.id, new Date());
       const revoked = await repo2.findSessionByTokenHash(sessionHash);
       expect(revoked?.revokedAt).not.toBeNull();
 
@@ -207,7 +212,6 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
         consumedAt: new Date(),
         session: sessionRecord(
           hashToken("session-late"),
-          "s-late",
           new Date(Date.now() + 60_000),
         ),
       });

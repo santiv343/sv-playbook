@@ -64,7 +64,7 @@ describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
     }
   });
 
-  it("creates only migrator metadata tables, no application tables", async () => {
+  it("creates migrator metadata plus the application tables of integrated packages", async () => {
     const db = createDatabase(FILE_URL!);
     try {
       await migrateToLatest(db);
@@ -73,7 +73,13 @@ describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
         WHERE table_schema = 'public' ORDER BY table_name
       `.execute(db);
       const names = result.rows.map((r) => r.table_name);
-      expect(names).toEqual(["kysely_migration", "kysely_migration_lock"]);
+      // human_sessions: PKG-020 (identity). kysely_*: migrator metadata,
+      // reported separately from the schema budget (contract §6).
+      expect(names).toEqual([
+        "human_sessions",
+        "kysely_migration",
+        "kysely_migration_lock",
+      ]);
     } finally {
       await destroyDatabase(db);
     }

@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import type { Kysely } from "kysely";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,8 +11,15 @@ import {
 } from "../../../platform/postgres/connection.js";
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
 import { createIdentityService } from "../application/identity-service.js";
+import type { IdentityDatabaseSchema } from "../infrastructure/identity-database.js";
 import { createPostgresIdentityRepository } from "../infrastructure/postgres-identity-repository.js";
 import { createAuthPlugin } from "./auth-plugin.js";
+
+// PKG-029 extends the platform DatabaseSchema with HumanSessionsTable (the
+// identity-owned slice); until then this cast is the documented seam.
+function asIdentityDb(db: Database): Kysely<IdentityDatabaseSchema> {
+  return db as unknown as Kysely<IdentityDatabaseSchema>;
+}
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -31,18 +39,24 @@ function adminUrl(serverUrl: string): string {
   return url.toString();
 }
 
-const BOOTSTRAP_TOKEN = "bootstrap-token-with-enough-entropy-0123456789";
+// One bootstrap token per test: a consumed one-use token is never// resurrected, and all three tests share this file's database.
+const TOKEN_AC1 = "bootstrap-token-ac1-with-enough-entropy-012345678";
+const TOKEN_RESTART = "bootstrap-token-restart-enough-entropy-0123456";
+const TOKEN_LOGOUT = "bootstrap-token-logout-enough-entropy-01234567";
 const ALLOWED_ORIGIN = "http://localhost:18080";
 
 // Builds the app the way the composition root will (PKG-029 wires this):
 // Postgres repository + identity service + auth plugin.
-async function createApp(db: Database): Promise<FastifyInstance> {
+async function createApp(
+  db: Database,
+  bootstrapToken: string,
+): Promise<FastifyInstance> {
   const service = createIdentityService({
-    repository: createPostgresIdentityRepository(db),
+    repository: createPostgresIdentityRepository(asIdentityDb(db)),
     now: () => new Date(),
     sessionTtlMs: 3_600_000,
   });
-  await service.provisionBootstrapToken(BOOTSTRAP_TOKEN);
+  await service.provisionBootstrapToken(bootstrapToken);
   const app = Fastify({ logger: false });
   await app.register(
     createAuthPlugin({
@@ -85,13 +99,14 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
 
   it("AC1/AC2: one session per token, durable in Postgres; replay fails", async () => {
     const db = createDatabase(FILE_URL!);
-    const app = await createApp(db);
+    const token = TOKEN_AC1;
+    const app = await createApp(db, token);
     try {
       const redeemed = await app.inject({
         method: "POST",
         url: "/api/auth/bootstrap",
         headers: { origin: ALLOWED_ORIGIN },
-        payload: { token: BOOTSTRAP_TOKEN },
+        payload: { token },
       });
       expect(redeemed.statusCode).toBe(201);
 
@@ -104,7 +119,7 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
         method: "POST",
         url: "/api/auth/bootstrap",
         headers: { origin: ALLOWED_ORIGIN },
-        payload: { token: BOOTSTRAP_TOKEN },
+        payload: { token },
       });
       expect(replay.statusCode).toBe(401);
     } finally {
@@ -116,14 +131,15 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
   it("AC6: a restarted backend keeps the live session (durability)", async () => {
     // First "process": redeem and hold the cookie.
     const db1 = createDatabase(FILE_URL!);
-    const app1 = await createApp(db1);
+    const token = TOKEN_RESTART;
+    const app1 = await createApp(db1, token);
     let cookie: string;
     try {
       const redeemed = await app1.inject({
         method: "POST",
         url: "/api/auth/bootstrap",
         headers: { origin: ALLOWED_ORIGIN },
-        payload: { token: BOOTSTRAP_TOKEN },
+        payload: { token },
       });
       expect(redeemed.statusCode).toBe(201);
       cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
@@ -134,7 +150,7 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
 
     // Second "process": new connection pool, new Fastify instance, same DB.
     const db2 = createDatabase(FILE_URL!);
-    const app2 = await createApp(db2);
+    const app2 = await createApp(db2, token);
     try {
       const session = await app2.inject({
         method: "GET",
@@ -148,7 +164,7 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
         method: "POST",
         url: "/api/auth/bootstrap",
         headers: { origin: ALLOWED_ORIGIN },
-        payload: { token: BOOTSTRAP_TOKEN },
+        payload: { token },
       });
       expect(replay.statusCode).toBe(401);
     } finally {
@@ -159,14 +175,15 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
 
   it("AC5: logout revokes durably across connections", async () => {
     const db1 = createDatabase(FILE_URL!);
-    const app1 = await createApp(db1);
+    const token = TOKEN_LOGOUT;
+    const app1 = await createApp(db1, token);
     let cookie: string;
     try {
       const redeemed = await app1.inject({
         method: "POST",
         url: "/api/auth/bootstrap",
         headers: { origin: ALLOWED_ORIGIN },
-        payload: { token: BOOTSTRAP_TOKEN },
+        payload: { token },
       });
       cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
       const logout = await app1.inject({
@@ -181,7 +198,7 @@ describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () =
     }
 
     const db2 = createDatabase(FILE_URL!);
-    const app2 = await createApp(db2);
+    const app2 = await createApp(db2, token);
     try {
       const session = await app2.inject({
         method: "GET",

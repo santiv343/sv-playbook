@@ -139,8 +139,12 @@ describe("POST /api/auth/bootstrap", () => {
     });
     expect(replay.statusCode).toBe(401);
     expect(replay.headers["set-cookie"]).toBeUndefined();
-    // Same body for wrong and replayed tokens: no oracle about which failed.
-    expect(replay.body).toBe(wrong.body);
+    // Same body for wrong and replayed tokens (modulo the timestamp): no
+    // oracle about whether the token ever existed or was already consumed.
+    expect({ ...replay.json(), observedAt: null }).toEqual({
+      ...wrong.json(),
+      observedAt: null,
+    });
   });
 
   it("blocks a disallowed Origin with 403 (AC4)", async () => {
