@@ -2,17 +2,14 @@ import {
   AMBIGUOUS_EFFECT_RECOVERY_HINT,
   JOB_EVENT_TYPES,
   type EffectState,
-  JobStatus,
-  JobStepStatus,
+  type JobStatus,
+  type JobStepStatus,
   type JobAttemptOutcome,
   type JobEventType,
 } from "@sv-playbook/contracts/jobs";
 
 import { TERMINAL_JOB_STATUSES } from "../domain/job-lifecycle.js";
-import type {
-  EffectDefinition,
-  EffectRegistry,
-} from "./effect-registry.js";
+import type { EffectDefinition, EffectRegistry } from "./effect-registry.js";
 
 // Job engine (PKG-101, contract §12): the single application service owning
 // the durable job lifecycle — create, claim (CAS + lease), execute the
@@ -175,7 +172,11 @@ export interface ClaimedStep {
 export type CreateJobResult =
   | { readonly ok: true; readonly job: JobRecord }
   | { readonly ok: false; readonly reason: "no-steps" }
-  | { readonly ok: false; readonly reason: "unknown-effect-kind"; readonly kind: string }
+  | {
+      readonly ok: false;
+      readonly reason: "unknown-effect-kind";
+      readonly kind: string;
+    }
   | {
       readonly ok: false;
       readonly reason: "invalid-input";
@@ -443,7 +444,10 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
       });
       let job = (await repository.getJob(candidate.jobId, trx))!;
       if (job.status === "pending") {
-        const moved = await transitionJobWithEvents(trx, { job, to: "running" });
+        const moved = await transitionJobWithEvents(trx, {
+          job,
+          to: "running",
+        });
         job = moved ?? (await repository.getJob(candidate.jobId, trx))!;
       }
       return { job, step, leaseMs };
@@ -618,7 +622,12 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
         jobId: job.id,
         stepId: step.id,
         eventType: JOB_EVENT_TYPES.jobStepStatusChanged,
-        payload: { jobId: job.id, stepId: step.id, from: "running", to: "blocked" },
+        payload: {
+          jobId: job.id,
+          stepId: step.id,
+          from: "running",
+          to: "blocked",
+        },
       });
       const ambiguousPayload = {
         jobId: job.id,
@@ -705,7 +714,11 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
         expectedVersion: step.version,
         expectedStatus: ["running"],
         to: "failed",
-        patch: { leaseOwner: null, leaseExpiresAt: null, attemptStartedAt: null },
+        patch: {
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          attemptStartedAt: null,
+        },
       });
       if (!failed) return null;
       await repository.insertAttempt(trx, {
@@ -721,7 +734,13 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
         jobId: job.id,
         stepId: step.id,
         eventType: JOB_EVENT_TYPES.jobStepStatusChanged,
-        payload: { jobId: job.id, stepId: step.id, from: "running", to: "failed", detail },
+        payload: {
+          jobId: job.id,
+          stepId: step.id,
+          from: "running",
+          to: "failed",
+          detail,
+        },
       });
       const freshJob = (await repository.getJob(job.id, trx))!;
       await transitionJobWithEvents(trx, {
@@ -734,7 +753,9 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
     if (!settled) {
       return resolveInterruptedExecution(step, workerId);
     }
-    return attemptsLeft ? { outcome: "rescheduled" } : { outcome: "failed", detail };
+    return attemptsLeft
+      ? { outcome: "rescheduled" }
+      : { outcome: "failed", detail };
   }
 
   async function executeClaimedStep(
@@ -767,7 +788,12 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
         jobId: job.id,
         stepId: step.id,
         eventType: JOB_EVENT_TYPES.jobStepStatusChanged,
-        payload: { jobId: job.id, stepId: step.id, from: "claimed", to: "running" },
+        payload: {
+          jobId: job.id,
+          stepId: step.id,
+          from: "claimed",
+          to: "running",
+        },
       });
       return running;
     });
@@ -889,7 +915,11 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
           expectedVersion: step.version,
           expectedStatus: [step.status],
           to: "cancelled",
-          patch: { leaseOwner: null, leaseExpiresAt: null, attemptStartedAt: null },
+          patch: {
+            leaseOwner: null,
+            leaseExpiresAt: null,
+            attemptStartedAt: null,
+          },
         });
         if (cancelled) {
           await repository.insertEvent(trx, {

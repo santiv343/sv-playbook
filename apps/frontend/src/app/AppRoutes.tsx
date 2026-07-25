@@ -15,6 +15,8 @@ import { deriveAuthView } from "../features/auth/auth-view-model.js";
 import { HealthPage } from "../features/health/HealthPage.js";
 import { HumanProposalDetailPage } from "../features/human-proposals/HumanProposalDetailPage.js";
 import { HumanProposalsPage } from "../features/human-proposals/HumanProposalsPage.js";
+import { JobDetailPage } from "../features/jobs/JobDetailPage.js";
+import { JobsPage } from "../features/jobs/JobsPage.js";
 import { ProjectDetailPage } from "../features/projects/ProjectDetailPage.js";
 import { ProjectsPage } from "../features/projects/ProjectsPage.js";
 
@@ -95,6 +97,19 @@ function ProjectDetailRoute() {
   return <ProjectDetailPage projectId={projectId} />;
 }
 
+function JobsRoute() {
+  const navigate = useNavigate();
+  return <JobsPage onSelectJob={(jobId) => void navigate(`/jobs/${jobId}`)} />;
+}
+
+function JobDetailRoute() {
+  const { jobId } = useParams<{ jobId: string }>();
+  if (!jobId) {
+    return <Navigate to="/jobs" replace />;
+  }
+  return <JobDetailPage jobId={jobId} />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -128,6 +143,22 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <ProposalDetailRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/jobs"
+        element={
+          <RequireSession>
+            <JobsRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/jobs/:jobId"
+        element={
+          <RequireSession>
+            <JobDetailRoute />
           </RequireSession>
         }
       />

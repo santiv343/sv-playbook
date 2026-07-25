@@ -26,7 +26,6 @@ import {
 } from "../domain/job-lifecycle.js";
 import type {
   JobAttemptsTable,
-  JobEventsTable,
   JobsTable,
   JobStepsTable,
 } from "./jobs-database.js";
@@ -84,7 +83,19 @@ function toJobStep(row: JobStepsTable): JobStepRecord {
   };
 }
 
-function toJobEvent(row: JobEventsTable): JobEventRecord {
+// Structural row shape at the select boundary: GeneratedAlways columns come
+// back as plain values (sequence as string — pg int8; occurred_at as Date).
+interface JobEventRow {
+  sequence: string;
+  event_id: string;
+  job_id: string;
+  step_id: string | null;
+  event_type: string;
+  occurred_at: Date;
+  payload: unknown;
+}
+
+function toJobEvent(row: JobEventRow): JobEventRecord {
   return {
     // pg returns int8 as string (same boundary conversion as app_events).
     sequence: Number(row.sequence),
@@ -163,7 +174,7 @@ export function createPostgresJobsRepository(db: Database): JobsRepository {
       })
       .returningAll()
       .executeTakeFirstOrThrow();
-    return toJobEvent(row as JobEventsTable);
+    return toJobEvent(row);
   }
 
   async function insertAttempt(
@@ -379,7 +390,7 @@ export function createPostgresJobsRepository(db: Database): JobsRepository {
         .orderBy("sequence", "asc")
         .limit(limit)
         .execute();
-      return rows.map((row) => toJobEvent(row as JobEventsTable));
+      return rows.map((row) => toJobEvent(row));
     },
 
     async listJobs(limit) {

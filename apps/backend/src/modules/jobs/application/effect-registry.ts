@@ -35,17 +35,20 @@ export interface EffectDefinition<I = unknown, R = unknown> {
   readonly receiptSchema: z.ZodType<R>;
   readonly retry: EffectRetry;
   readonly timeoutMs: number;
+  // Method signatures (not function-typed properties) so a concrete
+  // EffectDefinition<Input, Receipt> stays assignable to the registry's
+  // EffectDefinition<unknown, unknown> under strictFunctionTypes.
   // Deterministic identity of the effect occurrence: same job/step location
   // always yields the same key, and the key is globally unique in storage.
-  readonly effectKey: (input: I, location: EffectLocation) => string;
+  effectKey(input: I, location: EffectLocation): string;
   // Validates and canonicalizes the stored step input before any use.
-  readonly prepare: (input: unknown) => I;
-  readonly invoke: (input: I, invocation: EffectInvocation) => Promise<R>;
+  prepare(input: unknown): I;
+  invoke(input: I, invocation: EffectInvocation): Promise<R>;
   // Asks the external system what actually happened to this effect key.
-  readonly probe: (effectKey: string, input: I) => Promise<EffectProbeResult<R>>;
+  probe(effectKey: string, input: I): Promise<EffectProbeResult<R>>;
   // Validates a receipt coming from a probe/recovery path against the
   // receipt schema — recovery never fabricates an unvalidated receipt.
-  readonly reconcile: (effectKey: string, receipt: unknown) => R;
+  reconcile(effectKey: string, receipt: unknown): R;
 }
 
 export class DuplicateEffectKindError extends Error {

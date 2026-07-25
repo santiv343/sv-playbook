@@ -1,4 +1,4 @@
-import type { JobEngine } from "../modules/jobs/application/job-engine.js";
+import type { JobEngine } from "../../modules/jobs/application/job-engine.js";
 
 // The single worker loop (PKG-101, contract §12/§21): the ONLY consumer of
 // the engine's system-only capabilities (AC7, gated by single-engine.test).
@@ -99,7 +99,7 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     running = true;
     inFlight = (async () => {
       while (running) {
-        let didWork = false;
+        let didWork: boolean;
         try {
           didWork = await tickOnce();
         } catch {
