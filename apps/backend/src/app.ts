@@ -1,6 +1,17 @@
 import type { FastifyInstance, FastifyBaseLogger } from "fastify";
 
 import {
+  createAuthorityPlugin,
+  createAuthorityService,
+  createInitialOperationDefinitions,
+  createOperationRegistry,
+  createPostgresAuthorityRepository,
+  createPostgresAuthorityRunner,
+  createProjectOperationHandlers,
+  type AuthorityService,
+  type OperationRegistry,
+} from "./modules/authority/index.js";
+import {
   createAuthPlugin,
   createIdentityService,
   createPostgresIdentityRepository,
@@ -47,7 +58,16 @@ export interface AppModules {
   readonly database: Database;
   readonly identity: IdentityService;
   readonly projects: ProjectsService;
+  // PKG-100: the operation registry + authority service (grants, human
+  // proposals). One module object so the plugin and future MCP wiring share
+  // the SAME registry instance.
+  readonly authority: AuthorityModule;
   readonly auth: AuthWiring;
+}
+
+export interface AuthorityModule {
+  readonly service: AuthorityService;
+  readonly registry: OperationRegistry;
 }
 
 // The real module wiring: Postgres repositories and services built from the
@@ -61,11 +81,24 @@ export function buildAppModules(
     now: () => new Date(),
     sessionTtlMs: auth.sessionTtlMs,
   });
+  const projectsRepository = createPostgresProjectsRepository(database);
   const projects = createProjectsService({
-    repository: createPostgresProjectsRepository(database),
+    repository: projectsRepository,
     runner: createPostgresMutationRunner(database),
   });
-  return { database, identity, projects, auth };
+  const registry = createOperationRegistry(createInitialOperationDefinitions());
+  const authority: AuthorityModule = {
+    service: createAuthorityService({
+      repository: createPostgresAuthorityRepository(database),
+      runner: createPostgresAuthorityRunner(database),
+      registry,
+      handlers: createProjectOperationHandlers({
+        repository: projectsRepository,
+      }),
+    }),
+    registry,
+  };
+  return { database, identity, projects, authority, auth };
 }
 
 export interface AppDeps {

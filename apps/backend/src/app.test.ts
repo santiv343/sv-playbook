@@ -8,7 +8,12 @@ import {
 } from "@sv-playbook/contracts/health";
 import { describe, expect, it } from "vitest";
 
-import { buildApp, type AppDeps } from "./app.js";
+import { buildApp, type AppDeps, type AuthorityModule } from "./app.js";
+import {
+  createInitialOperationDefinitions,
+  createOperationRegistry,
+  type AuthorityService,
+} from "./modules/authority/index.js";
 import type { IdentityService } from "./modules/identity/index.js";
 import type { ProjectsService } from "./modules/projects/index.js";
 import type { Environment } from "./platform/config/environment.js";
@@ -72,6 +77,25 @@ const FAKE_PROJECTS: ProjectsService = {
   },
 };
 
+// Authority is not exercised by these health/config tests; the real registry
+// is cheap and keeps the projection honest, the service stays a stub.
+const FAKE_AUTHORITY: AuthorityModule = {
+  service: {
+    createGrant: notExercised,
+    revokeGrant: notExercised,
+    executeOperation: notExercised,
+    listProposals: async () => [],
+    getProposalDetail: notExercised,
+    confirmProposal: notExercised,
+    rejectProposal: notExercised,
+  } as unknown as AuthorityService,
+  registry: createOperationRegistry(createInitialOperationDefinitions()),
+};
+
+function notExercised(): never {
+  throw new Error("not exercised by these tests");
+}
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -88,6 +112,7 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       database: createDatabase("postgres://unused"),
       identity: fakeIdentityService(),
       projects: FAKE_PROJECTS,
+      authority: FAKE_AUTHORITY,
       auth: {
         bootstrapToken: ENVIRONMENT.bootstrapToken,
         allowedOrigins: ENVIRONMENT.allowedOrigins,

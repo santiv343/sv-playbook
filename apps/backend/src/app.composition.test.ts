@@ -2,7 +2,12 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { buildApp, type AppDeps, type AuthWiring } from "./app.js";
+import { buildApp, type AppDeps, type AuthWiring, type AuthorityModule } from "./app.js";
+import {
+  createInitialOperationDefinitions,
+  createOperationRegistry,
+  type AuthorityService,
+} from "./modules/authority/index.js";
 import type { ActiveSession } from "./modules/identity/domain/session.js";
 import type { IdentityService } from "./modules/identity/index.js";
 import type {
@@ -109,6 +114,26 @@ const AUTH: AuthWiring = {
   provisionRetryMs: 10,
 };
 
+// PKG-100: the real registry (cheap, keeps the projection honest) with a
+// stub service — proposal behavior is covered by the authority module's own
+// tests against real Postgres.
+const FAKE_AUTHORITY: AuthorityModule = {
+  service: {
+    createGrant: notExercised,
+    revokeGrant: notExercised,
+    executeOperation: notExercised,
+    listProposals: async () => [],
+    getProposalDetail: notExercised,
+    confirmProposal: notExercised,
+    rejectProposal: notExercised,
+  } as unknown as AuthorityService,
+  registry: createOperationRegistry(createInitialOperationDefinitions()),
+};
+
+function notExercised(): never {
+  throw new Error("not exercised by these tests");
+}
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -127,6 +152,7 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       database: createDatabase("postgres://unused"),
       identity: fakeIdentityService(),
       projects: fakeProjectsService(),
+      authority: FAKE_AUTHORITY,
       auth: AUTH,
     },
     ...overrides,
@@ -171,6 +197,34 @@ describe("S0 route registration (PKG-029)", () => {
       await shutdown();
     }
   });
+
+  it("PKG-100: serves the operations projection and the proposal inbox to a live session", async () => {
+    const { app, shutdown } = await buildApp(deps());
+    try {
+      const operations = await app.inject({
+        method: "GET",
+        url: "/api/operations",
+        headers: { cookie: `svp_session=${GOOD_TOKEN}` },
+      });
+      expect(operations.statusCode).toBe(200);
+      expect(operations.json().operations.map((o: { id: string }) => o.id)).toEqual([
+        "projects.intent.amend",
+        "projects.intent.get",
+        "projects.list",
+        "projects.resume",
+      ]);
+
+      const inbox = await app.inject({
+        method: "GET",
+        url: "/api/human-proposals",
+        headers: { cookie: `svp_session=${GOOD_TOKEN}` },
+      });
+      expect(inbox.statusCode).toBe(200);
+      expect(inbox.json().proposals).toEqual([]);
+    } finally {
+      await shutdown();
+    }
+  });
 });
 
 describe("PKG-029-AC5: no S0 route works without a human session except health", () => {
@@ -185,6 +239,11 @@ describe("PKG-029-AC5: no S0 route works without a human session except health",
     ["POST", "/api/projects/project-1/intent/amendments"],
     ["GET", "/api/events"],
     ["GET", "/api/config"],
+    ["GET", "/api/operations"],
+    ["GET", "/api/human-proposals"],
+    ["GET", "/api/human-proposals/proposal-1"],
+    ["POST", "/api/human-proposals/proposal-1/confirm"],
+    ["POST", "/api/human-proposals/proposal-1/reject"],
   ];
 
   it("every protected route answers 401 problem+json without a cookie", async () => {
