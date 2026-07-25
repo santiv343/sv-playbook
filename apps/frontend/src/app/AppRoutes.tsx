@@ -1,11 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
+} from "react-router";
 
 import { fetchSession } from "../features/auth/auth-api.js";
 import { AuthPage, SESSION_QUERY_KEY } from "../features/auth/AuthPage.js";
 import { deriveAuthView } from "../features/auth/auth-view-model.js";
 import { HealthPage } from "../features/health/HealthPage.js";
+import { HumanProposalDetailPage } from "../features/human-proposals/HumanProposalDetailPage.js";
+import { HumanProposalsPage } from "../features/human-proposals/HumanProposalsPage.js";
 import { ProjectDetailPage } from "../features/projects/ProjectDetailPage.js";
 import { ProjectsPage } from "../features/projects/ProjectsPage.js";
 
@@ -48,10 +57,34 @@ function AuthRoute() {
 function ProjectsRoute() {
   const navigate = useNavigate();
   return (
-    <ProjectsPage
-      onSelectProject={(projectId) => void navigate(`/projects/${projectId}`)}
+    <>
+      <p>
+        <Link to="/proposals">Human proposals inbox</Link>
+      </p>
+      <ProjectsPage
+        onSelectProject={(projectId) => void navigate(`/projects/${projectId}`)}
+      />
+    </>
+  );
+}
+
+function ProposalsRoute() {
+  const navigate = useNavigate();
+  return (
+    <HumanProposalsPage
+      onSelectProposal={(proposalId) =>
+        void navigate(`/proposals/${proposalId}`)
+      }
     />
   );
+}
+
+function ProposalDetailRoute() {
+  const { proposalId } = useParams<{ proposalId: string }>();
+  if (!proposalId) {
+    return <Navigate to="/proposals" replace />;
+  }
+  return <HumanProposalDetailPage proposalId={proposalId} />;
 }
 
 function ProjectDetailRoute() {
@@ -79,6 +112,22 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <ProjectDetailRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/proposals"
+        element={
+          <RequireSession>
+            <ProposalsRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/proposals/:proposalId"
+        element={
+          <RequireSession>
+            <ProposalDetailRoute />
           </RequireSession>
         }
       />
