@@ -1,6 +1,10 @@
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 
+import type {
+  DelegationGrantsTable,
+  HumanProposalsTable,
+} from "../../modules/authority/infrastructure/authority-database.js";
 import type { HumanSessionsTable } from "../../modules/identity/infrastructure/identity-database.js";
 import type {
   IntentVersionsTable,
@@ -17,6 +21,8 @@ export interface DatabaseSchema {
   app_events: AppEventsTable;
   projects: ProjectsTable;
   intent_versions: IntentVersionsTable;
+  delegation_grants: DelegationGrantsTable;
+  human_proposals: HumanProposalsTable;
 }
 
 export type Database = Kysely<DatabaseSchema>;

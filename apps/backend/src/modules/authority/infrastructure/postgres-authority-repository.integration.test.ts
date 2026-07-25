@@ -60,29 +60,32 @@ describe.runIf(FILE_URL)("authority postgres adapter (integration)", () => {
     db = createDatabase(FILE_URL!);
     await migrateToLatest(db);
     // Seed a project + active intent (the grant/proposal FK target), through
-    // the real projects schema.
-    await db
-      .insertInto("projects")
-      .values({
-        id: PROJECT_ID,
-        name: "authority-it",
-        created_at: new Date("2026-07-25T11:00:00.000Z"),
-        active_intent_version: 1,
-      })
-      .execute();
-    await db
-      .insertInto("intent_versions")
-      .values({
-        project_id: PROJECT_ID,
-        version: 1,
-        parent_version: null,
-        author_session_id: GRANT.humanSessionId,
-        digest: INTENT_DIGEST,
-        reason: "Project created",
-        payload: JSON.stringify({ goal: "seed" }),
-        created_at: new Date("2026-07-25T11:00:00.000Z"),
-      })
-      .execute();
+    // the real projects schema — in one transaction, because the
+    // projects_active_intent_fk is DEFERRED and validates at commit.
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("projects")
+        .values({
+          id: PROJECT_ID,
+          name: "authority-it",
+          created_at: new Date("2026-07-25T11:00:00.000Z"),
+          active_intent_version: 1,
+        })
+        .execute();
+      await trx
+        .insertInto("intent_versions")
+        .values({
+          project_id: PROJECT_ID,
+          version: 1,
+          parent_version: null,
+          author_session_id: GRANT.humanSessionId,
+          digest: INTENT_DIGEST,
+          reason: "Project created",
+          payload: JSON.stringify({ goal: "seed" }),
+          created_at: new Date("2026-07-25T11:00:00.000Z"),
+        })
+        .execute();
+    });
   });
 
   afterAll(async () => {
@@ -203,6 +206,8 @@ describe.runIf(FILE_URL)("authority postgres adapter (integration)", () => {
           status: "approved",
           created_at: new Date(),
           expires_at: new Date(Date.now() + 1000),
+          // decided fields set so ONLY the status check can fire.
+          decided_at: new Date(),
         })
         .execute(),
     ).rejects.toThrow(/human_proposals_status_check/);
