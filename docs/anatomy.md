@@ -30,7 +30,7 @@ Con esta tabla alcanza para leer el resto; cada término se profundiza cuando ap
 
 Casi todas las decisiones de diseño bajan de estas tres:
 
-1. **El CLI es el único escritor de estado.** Ningún agente — ni el orquestador — toca el store ni los artifacts directamente. Si el CLI no puede hacer algo, eso es un gap (se abre un packet), nunca un atajo.
+1. **El límite de aplicación es la única autoridad.** Frontend, MCP, workers, agentes y automatizaciones invocan capacidades declaradas; no escriben el store ni los artifacts por afuera, no inventan transiciones y no duplican reglas. Si falta una capacidad, eso es un gap (se abre un packet), nunca un atajo.
 2. **Verify, never trust.** El CLI captura la evidencia y corre los chequeos él mismo. El autoreporte de un agente no vale nada; vale la salida literal de un comando.
 3. **No dead ends.** Todo error tiene una salida no destructiva. Si un agente improvisa destructivamente, el bug es *del sistema* (falta un rail), no del agente.
 

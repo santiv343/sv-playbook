@@ -1,65 +1,70 @@
-# Lo que no se resuelve leyendo más código
+# Próximo paso — ejecutar el target por slices
 
-← [índice](README.md) · fuente: `arquitectura-simplificacion.md` D6/D31/D36/
-D37/D49, barrido de backlog D50-D54/D57/D58
+← [índice](README.md) · autoridad: D91–D94
 
-Esto no son huecos en la investigación — son preguntas de producto/proceso
-que el propio registro de auditoría identificó como genuinamente abiertas,
-o deuda que sobrevive al port sin agravarse ni resolverse por el pivote.
-Ninguna bloquea empezar a escribir el spec de implementación.
+El plan ejecutable y el grafo de packages están en
+[target-v2/README.md](../../plans/target-v2/README.md). No queda investigación
+abierta que bloquee el Target Reset.
 
-## Preguntas de producto sin cerrar del todo
+## Orden
 
-- **UI: distinguir verdad mecánica de resumen de agente.** HJ-015 exige
-  que el frontend nunca presente un resumen de LLM como si fuera hecho
-  verificado — señalado como necesidad real durante el cruce contra
-  HJ-019, pero es trabajo de diseño de frontend, no de esta capa de
-  arquitectura. Queda para cuando se diseñe el frontend en concreto. Es
-  la única pregunta de esta categoría que sigue abierta — la otra (¿la
-  autoría de packets en `.md` sobrevive?) ya se cerró: no, se retira
-  (D58, decisión del founder) — ver [removed.md](removed.md).
+- **Pre-slice — Target Reset:** skeleton target + build/verify + retiro total
+  del legacy en un único change set verde.
+- **S0 — Producto durable sin agentes:** Compose/Postgres, backend, frontend,
+  project/intent, sesión humana, CAS y SSE.
+- **S1 — Primer agente real:** human-interface, AgentExecutionPort, MCP,
+  DelegationGrant y proposal/confirm.
+- **S2 — Planning:** jobs/artifacts, planner/refuter, bundle acumulativo,
+  sprints/tasks.
+- **S3 — Delivery:** sandbox/worktree, implementer, candidate, reviewer,
+  verify y Candidate Integration FF-only.
+- **S4 — Recovery/operación:** recovery UI, effect reconcile, human scope/final
+  outcome y backup/restore.
 
-## Trabajo de implementación con alcance propio (no implícito en otra pieza)
+Learning no forma parte de este plan.
 
-- **Reescritura de `content/dispatch/worker.md`** para MCP — ver
-  [mcp-and-identity.md](mcp-and-identity.md). Es la plantilla real que
-  recibe cada agente despachado; "existe un mapeo 1:1" no alcanza, hay que
-  reescribir el prompt paso a paso.
-- **Packets de remoción formales** para `contracts/protocol-*` y
-  `enforcement/conformance.ts` (PRINCIPLE-015) — ver [removed.md](removed.md).
-  La evidencia de no-uso ya está reunida; falta el packet mismo, con el
-  delta de líneas medido (no estimado) en el receipt de cierre.
-- **Fix de `adopt/gap.ts`/`scaffold.ts`** (D56) — ver [removed.md](removed.md).
+## Primer incremento de producto
 
-## Deuda que sobrevive al port sin agravarse
+S0 termina sólo cuando el founder puede desde frontend:
 
-- **Patrón sistémico de "detección de divergencia por digest"** — aparece
-  en 6 lugares del sistema (3 ya resueltos: activación de catálogo de
-  roles, versión de schema, identidad de promoción; 3 sin resolver: dos
-  bugs de integridad referencial en `context/repository.ts`/
-  `tasks/service.ts` que validan contra listas estáticas en vez de la
-  tabla real, y el bootstrap de contexto que hace skip-if-exists en vez
-  de digest-compare). Recomendación del registro de auditoría: extraer
-  una utilidad única de detección de drift en vez de 3 arreglos
-  separados, cuando se llegue a implementar.
-- **Huérfanas de seguridad, ortogonales al pivote, siguen relevantes**:
-  secretos en config persistido, output crudo de agente capturado sin
-  filtrar, salida de agente persistida verbatim (IDEA-083/084/085) —
-  ninguna depende de CLI vs. backend, ninguna se resuelve ni se agrava con
-  el port.
-- **~60 entradas del backlog** ortogonales a la arquitectura (mejoras de
-  producto/proceso: configurabilidad real de columnas/tiers/tipos de
-  packet, agnosticismo de dominio, fallback de modelos, búsqueda
-  semántica, etc.) — siguen `unvalidated` por buena razón: seguir siendo
-  válidas no es lo mismo que estar resueltas, y no las decide el pivote de
-  arquitectura.
+- crear o reanudar un project;
+- crear y enmendar intent con versión/digest visible;
+- perder/reiniciar todos los procesos y recuperar el mismo estado;
+- recibir events SSE sin huecos al reconectar.
 
-## Clasificación build/adopt/adapt (HJ-005)
+No se crea un chat ficticio ni un log de agente en este slice.
 
-Confirmado: **build** es correcto para lo que se está construyendo acá —
-no hay un producto adoptable/adaptable que cubra "backend+frontend+MCP
-específico para este dominio de kanban agéntico con este modelo de roles".
-`adopt/` (herramienta de onboarding, [removed.md](removed.md)) es de uso
-único por proyecto externo adoptado, no repetido — su cero-uso actual pesa
-distinto que el de `contracts/protocol-*`, se anota "a vigilar", no se
-recomienda subtracción todavía.
+## Decisiones que no deben reabrirse durante implementación
+
+- Postgres target desde el inicio.
+- No user CLI, `serve`, daemon o SQLite target.
+- MCP no accede DB ni decide lifecycle.
+- Human-interface no impersona al humano.
+- Task es el término canónico.
+- Candidate Integration FF-only; completion separado.
+- Cinco roles; sin delivery-orchestrator inicial.
+- Sin convivencia o migración de historia legacy.
+- La generalización y selection policy del refuter quedan diferidas; el
+  refuter único del tracer sí forma parte de S2.
+
+## Riesgos que cada slice debe probar
+
+- S0: durabilidad, CAS y reconnect.
+- S1: confused deputy, capability drift y sesión multi-turno.
+- S2: lineage intent/plan y independencia planner/refuter.
+- S3: aislamiento, effect ambiguity, exactitud de SHA y gate compuesto de
+  complejidad (≤25 tablas objetivo, ≤10 módulos, un engine/worker/event
+  stream).
+- S4: recoverability, restore real y ausencia final de legacy.
+
+## No hacer
+
+- Arreglar `src/cli` para usarlo como producto.
+- Portar `serve` a medias.
+- Construir una compatibility API SQLite.
+- Copiar las 83 tablas o tratar el manifest esperado de 20 tablas como una
+  cuota que justifique esconder invariantes.
+- Dar al agente token humano o credential de worker.
+- Unir integrate+complete en una transacción ficticia.
+- Reintroducir legacy, snapshot SQLite o equivalence general.
+- Implementar learning o un policy engine de refuter.

@@ -30,7 +30,7 @@ const entries = [
     // The plan's example called it "core"; that was an approximation.
     id: 'HJ-001', heading: 'HJ-001: Optimize for irreducible human attention',
     semanticKey: 'hj-optimize-irreducible-human-attention', strength: 'advisory',
-    roles: ['human-interface', 'planner', 'delivery-orchestrator'],
+    roles: ['human-interface', 'planner'],
     phases: ['intake', 'planning', 'delivery', 'reporting', 'product-ux'],
     tags: ['human-attention'],
   },
@@ -52,7 +52,7 @@ const entries = [
   {
     id: 'HJ-005', heading: 'HJ-005: Make provider sessions disposable',
     semanticKey: 'hj-make-provider-sessions-disposable', strength: 'advisory',
-    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'delivery-orchestrator'],
+    roles: ['human-interface', 'advisor', 'planner', 'refuter'],
     phases: ['startup', 'sourcing', 'architecture', 'dispatch'], tags: ['portability', 'sourcing'],
   },
   {
@@ -63,13 +63,13 @@ const entries = [
   {
     id: 'HJ-007', heading: 'HJ-007: Be severe about reasoning, proportional about ceremony',
     semanticKey: 'hj-severe-reasoning-proportional-ceremony', strength: 'advisory',
-    roles: ['advisor', 'planner', 'refuter', 'arbiter', 'delivery-orchestrator', 'investigator', 'reviewer'],
+    roles: ['advisor', 'planner', 'refuter', 'arbiter', 'investigator', 'reviewer'],
     phases: ['decision', 'planning', 'diagnosis', 'review'], tags: ['reasoning-quality'],
   },
   {
     id: 'HJ-008', heading: 'HJ-008: Explain plainly',
     semanticKey: 'hj-explain-plainly', strength: 'advisory',
-    roles: ['human-interface', 'advisor', 'planner', 'arbiter', 'delivery-orchestrator'],
+    roles: ['human-interface', 'advisor', 'planner', 'arbiter'],
     phases: ['human-facing-output', 'explanations', 'recommendations'], tags: ['human-communication'],
   },
   {
@@ -85,13 +85,13 @@ const entries = [
   {
     id: 'HJ-011', heading: 'HJ-011: Observe without flooding context',
     semanticKey: 'hj-observe-without-flooding-context', strength: 'advisory',
-    roles: ['human-interface', 'delivery-orchestrator', 'investigator'],
+    roles: ['human-interface', 'investigator'],
     phases: ['monitoring', 'diagnosis', 'runtime-ui-work'], tags: ['observability', 'runtime-design-input'],
   },
   {
     id: 'HJ-012', heading: 'HJ-012: Prefer root-cause closure over local patches',
     semanticKey: 'hj-prefer-root-cause-closure', strength: 'advisory',
-    roles: ['planner', 'refuter', 'delivery-orchestrator', 'investigator', 'implementer', 'reviewer'],
+    roles: ['planner', 'refuter', 'investigator', 'implementer', 'reviewer'],
     phases: ['architecture', 'debugging', 'implementation', 'review'], tags: ['engineering-strategy'],
   },
   {
@@ -103,7 +103,7 @@ const entries = [
   {
     id: 'HJ-014', heading: 'HJ-014: Separate universal invariants from configurable opinion',
     semanticKey: 'hj-separate-invariants-from-opinion', strength: 'advisory',
-    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter', 'delivery-orchestrator'],
+    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter'],
     phases: ['product', 'architecture', 'config', 'defaults'], tags: ['configuration-boundary', 'runtime-design-input'],
   },
   {
@@ -115,19 +115,19 @@ const entries = [
   {
     id: 'HJ-016', heading: 'HJ-016: Review independently and adversarially',
     semanticKey: 'hj-review-independently-adversarially', strength: 'advisory',
-    roles: ['planner', 'refuter', 'arbiter', 'delivery-orchestrator', 'implementer', 'reviewer'],
+    roles: ['planner', 'refuter', 'arbiter', 'implementer', 'reviewer'],
     phases: ['acceptance-authoring', 'refutation', 'review'], tags: ['review-quality'],
   },
   {
     id: 'HJ-017', heading: 'HJ-017: Preserve a fast private inner loop and a strict outer gate',
     semanticKey: 'hj-fast-inner-loop-strict-outer-gate', strength: 'advisory',
-    roles: ['planner', 'delivery-orchestrator', 'implementer', 'reviewer'],
-    phases: ['implementation', 'verification', 'promotion'], tags: ['delivery-loop', 'runtime-design-input'],
+    roles: ['planner', 'implementer', 'reviewer'],
+    phases: ['implementation', 'verification', 'candidate-integration'], tags: ['delivery-loop', 'runtime-design-input'],
   },
   {
     id: 'HJ-018', heading: 'HJ-018: Human decision rule',
     semanticKey: 'hj-human-decision-rule', strength: 'mandatory',
-    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter', 'delivery-orchestrator'],
+    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter'],
     phases: ['classification', 'routing', 'escalation'], tags: ['decision-routing'],
   },
   {
@@ -139,7 +139,7 @@ const entries = [
   {
     id: 'HJ-021', heading: 'HJ-021: Unknowns must remain explicit',
     semanticKey: 'hj-unknowns-remain-explicit', strength: 'advisory',
-    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter', 'delivery-orchestrator', 'reviewer'],
+    roles: ['human-interface', 'advisor', 'planner', 'refuter', 'arbiter', 'reviewer'],
     phases: ['inference', 'proposal', 'open-decision'], tags: ['uncertainty'],
   },
 ];

@@ -1,113 +1,47 @@
-# Qué muere, qué se retira, qué sobrevive parcial
+# Superficie que no entra al target
 
-← [índice](README.md) · fuente: `arquitectura-simplificacion.md`
-D5/D6/D7/D10/D16/D20/D25/D31/D56/D57/D58 · PRINCIPLE-007 (nada muere sin
-tumba) — este documento + el tag git `arch-v1-cli-frozen` cumplen esa
-función.
+← [índice](README.md) · autoridad: D61–D92/PRINCIPLE-015
 
-## Muere sin reemplazo
+## Se elimina
 
-- **`cli/` casi entero** — wrapper delgado sobre servicios que ya
-  existen; ver [backend-services.md](backend-services.md) para las 3
-  excepciones que sí necesitan rescate (`decisions`, 3 mutators de
-  `sprints`, executor de `reconcile`).
-- **`daemon/client.ts`** (forwarding vía `spawnSync`), **`daemon.lock.ts`**
-  (PID lock nonce/CAS), **`daemon.context.ts`**
-  (`enforceWorkspaceBinding`/`parseExecContext`, resuelve worktree desde el
-  cwd de quien llama) — resuelven un problema (muchos procesos CLI
-  compitiendo) que deja de existir con un único proceso backend. La ruta
-  `/api/v1/exec` (passthrough genérico de argv) se reemplaza por rutas
-  REST tipadas.
-- **`rebuild.ts`** y el concepto entero de "reconstruir la DB desde
-  `.md` de packets" — no hay `.md` desde donde reconstruir (ver "DB como
-  única fuente" abajo).
-- **`contracts/protocol-*`** (~1923L, 80% de `contracts/`) —
-  `protocol-proposal*`, `protocol-work*`, `protocol-reconciliation*`,
-  `protocol-evolution.ts`. Ciclo propuesta→review→apply para que un
-  agente evolucione el vocabulario de contratos mismo. Evidencia de
-  cero-uso real: viene del commit fundacional (M0 tracer), ningún packet
-  lo referencia, nada fuera de `contracts/`/`cli/commands/contract.ts` lo
-  llama funcionalmente. Si algún día hace falta, se reconstruye desde una
-  necesidad real — el diseño queda documentado como referencia en el
-  registro de auditoría (`Dn` D10). **Trae 9 tablas de DB consigo, no 7**
-  (corregido en D57 tras auditar el schema real: `artifact_contract_activations`
-  y `artifact_contract_metadata` son parte del mismo cluster muerto,
-  usadas exclusivamente por estos mismos archivos, sin el prefijo
-  `protocol_` que las hacía fáciles de ver de un vistazo) — ver
-  [data-and-migrations.md](data-and-migrations.md#auditoría-de-tablas)
-  para el detalle completo de la auditoría de las 83 tablas reales de la
-  DB.
-- **`packets/document.ts`** (`generatePacketDocument`/
-  `parsePacketDocument`, D43) — se retira entero (D58, decisión del
-  founder): la conveniencia de redactar un packet en `.md` e importarlo
-  no sobrevive como camino secundario. Creación de packets es
-  exclusivamente vía DB/API (D22.4), sin excepción — sólo el tipo
-  `PacketDefinition` sobrevive como tipo interno donde haga falta.
-- **`tasks/legacy-review-verification.ts`** (32L) — código muerto
-  confirmado (F-007 ya documentado por el proyecto): alcanzable sólo
-  desde tests que llaman `movePacket()` directo, nunca desde el comando
-  real. `legacy-review-evidence.ts` (45L) es distinto — SÍ alcanzable hoy
-  como fallback real, se revisa al portar `tasks/`, no se descarta de
-  entrada.
-- **`describe`, `docs`, `generate-index`** — ayuda de comandos de la
-  propia CLI, no tienen equivalente en un backend.
+- User/agent operational CLI de negocio.
+- `src/serve` y consola vanilla.
+- daemon, auto-forward y coordinación de procesos CLI.
+- SQLite store, migrations, backup y repositories.
+- packet como aggregate/nombre target y espejos `docs/packets/*.md`.
+- dispatch/gateway loops y state machines propias.
+- promotion como nombre, aggregate, tablas y operación monolítica.
+- runtime service, runtime credential y API claim/heartbeat.
+- delivery-orchestrator inicial sin use case semántico.
+- roles/profiles dummy y projection destructiva de config externa.
+- paths/workspace derivados de cwd/common root.
+- direct DB access, manual lifecycle y retry/force ciego.
+- dual-write, compatibility API y segundo engine.
+- tablas/projections/caches sin consumer target.
 
-## Se retira formalmente (PRINCIPLE-015 — necesita packet de remoción propio, no borrado silencioso)
+## Lo que sí sobrevive como invariante
 
-- **`contracts/protocol-*`** (arriba) y **`enforcement/conformance.ts`**
-  (`runConformance`, D25) — confirmado sin ningún caller fuera de su
-  propio test, no enganchado a `VERIFICATION_MANIFEST` ni a CI. Ambos ya
-  tienen la evidencia de no-uso reunida en el registro de auditoría — pero
-  eso es la evidencia, no el packet formal. **Requisito para la
-  implementación**: se abren como packets de tipo remoción explícitos (no
-  como parte de un packet de "construir el backend" donde el borrado
-  queda implícito), con el delta de líneas real (medido) como parte del
-  receipt de cierre.
+- versionado/CAS, leases y claims durables;
+- immutable artifacts/candidates/receipts;
+- provider effect keys más probe/reconcile;
+- context assembly y output validation;
+- worktree privado y cleanup seguro;
+- independent review y self-review guard;
+- verify inmediato;
+- Git update CAS/idempotente;
+- backup/restore probado;
+- SSE resumible y provenance.
 
-## Ortogonal al pivote — sigue como está
+Estas garantías se reimplementan en módulos target; no obligan a conservar los
+directorios, tablas, loops o nombres legacy.
 
-- **`check/`+`enforcement/`** salvo `conformance.ts` (arriba) — gates de
-  build-time/CI (duplicateStrings, literalComparisons, ormApplicationSql,
-  secrets, roles catalog closure). `npm run lint` ya invoca
-  `check/source-policy-cli.js` directo, no a través de `cli/commands/check.ts`
-  — no forman parte del pipeline runtime de dispatch/task/review, no
-  necesitan endpoint REST.
-- **`verification/`** — el motor genérico detrás de `npm run verify` (4
-  componentes: typecheck/lint/test/`playbook`). Sin cambios.
-- **`schema/`** — el DSL de validación interno. Sin cambios.
+## Regla de retiro D92
 
-## Sobrevive, cambia de mecanismo (no de concepto)
+No hay cutover capability-by-capability porque no existen usuarios o datos
+productivos dependientes. Todo lo anterior se retira en `PKG-000 Target
+Reset`. El reset debe ser atómico: preserva autoridades/fixtures, crea
+skeleton y verify target, elimina legacy y termina verde.
 
-- **`ensureSession()`** (identidad de sesión) — el concepto (una task
-  activa necesita una identidad durable para atribuir leases/notas)
-  sobrevive; el mecanismo (leer un archivo ambient en el cwd) no tiene
-  sentido para un cliente HTTP sin cwd. Bajo el backend nuevo, quien crea
-  el worktree para un dispatch ya sabe qué sesión pertenece a qué task en
-  el momento de crearlo.
-- **`adopt/`** (`inventory.ts`, `gap.ts`, `scaffold.ts`, `taste-infer.ts`)
-  — lógica real de análisis de repo para onboardear un proyecto existente,
-  sobrevive como lógica, sólo cambia de transporte (ruta REST/MCP en vez
-  de comando CLI). **Fix pendiente antes de portar** (D56, encontrado
-  recorriendo el código con evidencia real, ya sin ambigüedad tras D58):
-  `scaffold.ts` crea `docs/packets/` incondicionalmente y `gap.ts` la
-  trata como requisito de instalación — contradice la decisión de abajo
-  (DB como única fuente) y ahora que D58 retiró la autoría en `.md` del
-  todo, el directorio deja de tener cualquier consumidor. Se quita del
-  checklist de `analyzeGaps` y `scaffold.ts` deja de crearlo — sin
-  condicional, es requisito directo.
-
-## DB como única fuente de verdad para packets (sin espejo `.md`)
-
-El backend nuevo **no** espeja cada packet a un archivo `.md` versionado
-en git — es la decisión detrás de la mayoría de lo de arriba (`rebuild.ts`,
-el fix de `adopt/`, el retiro completo de `packets/document.ts`).
-Consecuencia directa: PRINCIPLE-003 ("nada importante vive sólo en una
-herramienta de memoria") necesita un mecanismo de durabilidad distinto
-para packets — el sistema de `backup/` que ya existe
-(`createStateBackup`) pasa a ser la única red de recuperación real, ver
-[operational-decisions.md](operational-decisions.md#backup) para los dos
-requisitos nuevos que eso exige (remoto + trigger periódico).
-
-**Cerrado (D58)**: la autoría de packets en `.md` NO sobrevive como
-camino secundario — decisión directa del founder. DB/API es la única
-forma de crear un packet, sin excepción.
+Characterization sólo se permite para rescatar un algoritmo target
+seleccionado; no es precondición general. No se guarda `legacy/`, importer o
+snapshot en HEAD. La historia Git y el audit D1–D92 son la trazabilidad.

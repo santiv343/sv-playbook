@@ -1,57 +1,37 @@
-# Capas de servicio nuevas/completadas
+# Módulos del backend
 
-← [índice](README.md) · relacionado: [backend-api.md](backend-api.md) ·
-fuente: `arquitectura-simplificacion.md` D6/E2/E3/E4
+← [índice](README.md) · autoridad: D80/D90/D91
 
-`cli/` (5200L) es en su gran mayoría wrapper delgado sobre capas de
-servicio que ya existen (`tasks/service.ts`, `gateway/`, `contracts/`) —
-desaparece sin pérdida bajo el pivote, las rutas REST nuevas llaman
-directo a esas mismas funciones. Tres excepciones puntuales tienen lógica
-de dominio real que hoy **sólo** existe dentro de un comando CLI. Estas
-tres son el único trabajo de "rescate" real que el port necesita antes de
-que `cli/` pueda borrarse sin pérdida.
+El backend es un modular monolith. Los módulos se derivan de lifecycle e
+invariantes, no de directorios legacy ni de un número fijo.
 
-## 1. `src/decisions/service.ts` (no existe hoy)
+## Boundaries iniciales
 
-Hoy vive entero en `cli/commands/decision.ts`, sin capa de servicio. Firma
-exacta a crear (mecánica idéntica a la que ya existe ahí — el
-`nextDecisionId`, el INSERT/UPDATE sobre `decisions` — se mueve tal cual,
-sin rediseño):
+- **Projects/Intent:** aggregate, versionado, CAS y provenance.
+- **Identity/Authority:** sessions, principals, grants, proposals y policy.
+- **Planning:** plan/refutation bundle, sprints y tasks.
+- **Jobs/Artifacts:** durable choreography, attempts, events y receipts.
+- **Agent Execution:** RunSpec/context, OpenCode y MCP capability.
+- **Workspace/Delivery:** sandbox, worktree, candidate y verify.
+- **Review/Integration:** verdict independiente, FF-only integration y
+  completion.
+- **Observability/Recovery:** read models, SSE, signals y actions tipadas.
+- **Operations:** migrations, backup/restore y health.
 
-```ts
-export function askDecision(store: Store, question: string, packetId: string | null): string;
-export function answerDecision(store: Store, id: string, answer: string): void;
-export function listDecisions(store: Store, options?: { pendingOnly?: boolean }): DecisionRow[];
-export function getDecision(store: Store, id: string): DecisionRow | undefined;
-```
+## Dependency rule
 
-## 2. Tres mutators nuevos en `sprints/service.ts` (ya existe, cubre casi todo)
+Call flow puede ir de interface a application a ports. Imports van hacia
+adentro: adapters/infrastructure dependen de application/domain contracts;
+domain no importa Postgres, HTTP, MCP, Git, OpenCode, React ni worker.
 
-```ts
-export function updateSprintGoal(store: Store, sprintId: string, goal: string): void;
-export function updateSprintBudget(store: Store, sprintId: string, budgetCap: number): void;
-export function updateSprintWipLimit(store: Store, sprintId: string, wipLimit: number): void;
-```
+## Una fuente por hecho
 
-Cada uno reusa `ensureSprintOpen` (ya existe en `cli/commands/sprint.ts`,
-se mueve junto) antes del `UPDATE` — mismo SQL que ya corre hoy, sólo
-cambia de capa.
+- Operation registry: schemas/authority/transport generation.
+- Role catalog: roles/handoffs.
+- Effect registry: invoke/probe/reconcile/receipt.
+- Config catalog: opiniones y policies.
+- Postgres constraints: invariantes persistentes.
 
-## 3. `ReconcilerExecutor` para el backend
-
-La interfaz ya existe (`reconcile/reconcile.types.ts`):
-
-```ts
-interface ReconcilerExecutor {
-  updateBranch(pr: string): void;
-  taskClose(packetId: string, pr: string): void;
-  createBackup(): void;
-  recordEvent(event: ReconcilerEvent): void;
-}
-```
-
-Sólo falta una implementación nueva (`src/reconcile/backend-executor.ts` o
-similar) que reemplace la que hoy vive inline en `cli/commands/reconcile.ts`
-— misma lógica de decisión SAFE/UNSAFE, sin cambios. Ver
-`mapa-flujo-app.md` § Tramo 17 para el detalle línea a línea de
-`reconcile()` y por qué sólo filas `SAFE` se aplican solas.
+No se duplican enums/routes/roles/effect kinds entre frontend, HTTP, MCP y
+worker. `packages/contracts` contiene schemas derivados de frontera, no una
+segunda lógica de dominio.

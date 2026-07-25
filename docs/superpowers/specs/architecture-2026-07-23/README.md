@@ -1,102 +1,66 @@
-# Arquitectura nueva — índice
+# Arquitectura objetivo — índice normativo
 
-**¿Retomando esto después de una pausa, o en una sesión nueva?** Empezá
-por [HANDOFF.md](HANDOFF.md) — estado exacto, qué falta, disciplina a
-mantener. Este documento (README) es el índice de contenido; HANDOFF es
-la foto de continuidad.
+**Estado:** `READY FOR IMPLEMENTATION`
 
-**Estado:** `DECLARED` (nada de esto está implementado — ver
-[Estado y trazabilidad](#estado-y-trazabilidad) abajo). Estos documentos son
-el punto limpio de partida para escribir el spec de implementación
-(`writing-plans`). No narran cómo se llegó a cada decisión — para eso está
-el registro de auditoría, linkeado al final.
+**Autoridad:** D90 corregida por D91–D94
 
-## Qué cambia, en una frase
+**Contrato:** [implementation-contract.md](implementation-contract.md)
+**Plan y packages:** [target-v2/README.md](../../plans/target-v2/README.md)
 
-La CLI (`src/cli/`, auto-forward, daemon autoarrancado) deja de ser la
-interfaz. La reemplaza una app típica: **backend persistente + frontend +
-MCP server**, los tres hablando contra la misma API — un único proceso,
-arrancado explícito, dueño exclusivo de la DB.
+## Decisión en una pantalla
 
-## Por qué
+- Mismo repo; Target Reset atómico antes de S0 y sin convivencia legacy.
+- Backend TypeScript modular monolith, Postgres sole-writer y worker in-process.
+- Frontend React/Vite como única superficie operacional humana.
+- MCP run-scoped como adapter de application capabilities para agentes.
+- OpenCode detrás de `AgentExecutionPort`.
+- Cinco roles iniciales: human-interface, planner, refuter, implementer,
+  reviewer.
+- Human-interface es agente con delegación limitada; nunca impersona al humano.
+- Lenguaje target: `task`, Agent Execution y Candidate Integration.
+- Candidate Integration v1 es fast-forward-only y separa integración de
+  completion.
+- Completion mecánico termina la task; el human acepta o pide cambios sobre el
+  outcome final del sprint.
+- Delivery usa `position` como orden total; blocked work puede replanificarse
+  o abandonarse sin impedir el outcome.
+- CLI, `serve`, daemon, SQLite, `packet` y `promotion` no existen en el target.
+- Legacy se elimina en el Target Reset porque no tiene usuarios ni continuidad
+  operativa; el mismo cambio deja skeleton/build/verify target verdes.
+- Learning queda fuera del plan actual.
 
-Bugs de concurrencia reales (`database is locked`, colisión de puerto, lock
-file destruido en arranque) al paralelizar dispatch de agentes expusieron
-que el modelo "muchos procesos CLI efímeros + daemon de coordinación" es la
-arquitectura equivocada para lo que el sistema necesita — no bugs puntuales
-a parchear. Comparado con una propuesta externa de "kanban agéntico"
-(orquestador + workers + reviewer + aprobación humana basada en riesgo), el
-*shape* ya estaba en `content/taste/human.md` (HJ-001..022) — la brecha
-real era el tamaño: 9 roles y ~28.000 líneas para lo que en esencia es un
-kanban de agentes.
+## Recorrido de producto
 
-## Mapa de los documentos
+`project/intent → human-interface → plan → refutation → human decision →
+sprint/tasks → implementer → candidate → reviewer → verify →
+Candidate Integration → task completion → human sprint outcome`
 
-| Documento | Qué responde |
+El backend realiza toda coreografía determinista. El founder expresa intención,
+revisa propuestas y toma decisiones irreducibles; no lanza agentes, administra
+leases, opera Git ni usa CLI.
+
+## Documentos
+
+| Documento | Contenido |
 |---|---|
-| [backend-api.md](backend-api.md) | Superficie HTTP completa — cada ruta, qué llama, con qué reemplaza |
-| [backend-services.md](backend-services.md) | Las 3 capas de servicio nuevas que el backend necesita (decisions/sprints/reconcile) |
-| [runtime-engines.md](runtime-engines.md) | gateway/promotion/orchestration/review/context — el motor que NO cambia |
-| [roles-and-context.md](roles-and-context.md) | 4 roles activos, 5 dormidos, cómo se pliega el contexto de un rol dormido |
-| [mcp-and-identity.md](mcp-and-identity.md) | El MCP server, y cómo el sistema distingue humano de agente |
-| [data-and-migrations.md](data-and-migrations.md) | Motor de DB, migraciones, formato de evidencia etiquetada |
-| [removed.md](removed.md) | Qué muere sin reemplazo, qué se retira formalmente, qué sobrevive parcial |
-| [principles-and-taste.md](principles-and-taste.md) | Qué texto de `content/` hay que reescribir (PRINCIPLE-012, PRINCIPLE-013) |
-| [operational-decisions.md](operational-decisions.md) | Las decisiones de producto que sólo el founder podía cerrar (red, backup, worktrees, naming) |
-| [remaining-work.md](remaining-work.md) | Lo que NO se resuelve leyendo más código — preguntas de producto abiertas, deuda que sobrevive al port |
+| [implementation-contract.md](implementation-contract.md) | Contrato exacto compartido por todos los implementation packages |
+| [product-intent-and-acceptance.md](product-intent-and-acceptance.md) | Objetivo de producto, journeys y gates |
+| [roles-and-context.md](roles-and-context.md) | Cinco roles y handoffs |
+| [mcp-and-identity.md](mcp-and-identity.md) | Principals, delegación y MCP |
+| [backend-api.md](backend-api.md) | Application registry, HTTP/SSE y API |
+| [runtime-engines.md](runtime-engines.md) | Jobs, effects, agents y Candidate Integration |
+| [operational-decisions.md](operational-decisions.md) | Deployment, workspaces, frontend y naming |
+| [data-and-migrations.md](data-and-migrations.md) | Postgres, Target Reset, backup y retención |
+| [backend-services.md](backend-services.md) | Módulos y límites |
+| [principles-and-taste.md](principles-and-taste.md) | Principios aplicados |
+| [removed.md](removed.md) | Legacy que no entra al target |
+| [remaining-work.md](remaining-work.md) | Orden ejecutable |
+| [HANDOFF.md](HANDOFF.md) | Continuidad en frío |
 
-## Frontend, en una nota (no amerita doc propio)
+## Evidencia, no norma
 
-**React + Vite** ([operational-decisions.md](operational-decisions.md#stack-de-frontend)).
-Terreno limpio — no hay framework instalado hoy, `src/serve/assets/` es JS
-vanilla puro sin sunk cost real. El backend sigue sirviendo los estáticos
-compilados (mismo patrón que `staticFilePath`/`staticResponse` ya hacen hoy
-en `serve/server.ts`); en desarrollo, el dev server de Vite proxea la API
-hacia el backend (CORS habilitado sólo en dev, nunca fuera de localhost).
-Estructura de páginas: 1:1 con los recursos REST de
-[backend-api.md](backend-api.md) — no se enumera, es transcripción de
-implementación.
+- [Registro de auditoría D1–D94](../2026-07-23-arquitectura-simplificacion.md)
+- [Mapa del sistema actual](../2026-07-23-mapa-flujo-app.md)
 
-**Input de producto para cuando se diseñe en concreto** (backlog
-IDEA-040/041/045, revisadas y confirmadas todavía relevantes aunque
-fueron pensadas contra la consola vieja): botones de dispatch/kill en el
-board con el PID real detrás; vista de detalle de card con el mismo
-transcript en vivo que el propio CLI del agente mostraría (poll +
-render por parte/tool/status); arquitectura de información en 4 bloques
-— barra de operaciones (orquestador + workers activos + cola de
-revisión), feed de actividad cronológico filtrable, kanban de trabajo
-puro, panel de escalaciones visualmente prioritario (vacío = nada
-necesita al humano). Todo deriva de estado ya existente
-(`GET /events` SSE, `GET /dashboard`) — no pide infraestructura nueva.
-
-## Motor de almacenamiento
-
-SQLite + Drizzle ORM, sin cambios — el pivote fue sobre arquitectura de
-proceso/interfaz, nunca cuestionó el motor. Detalle en
-[data-and-migrations.md](data-and-migrations.md).
-
-## Estado y trazabilidad
-
-Todo acá es `DECLARED` (ver `content/taste/human.md` HJ-009: nunca
-equiparar "documentado/decidido" con "protección activa"). Ningún archivo
-de `src/` cambió durante esta sesión — es trabajo de decisión, no de
-implementación.
-
-Cada afirmación de estos documentos es trazable a una decisión con
-evidencia de código real, registrada en orden cronológico en el documento
-fuente:
-
-- **[2026-07-23-arquitectura-simplificacion.md](../2026-07-23-arquitectura-simplificacion.md)**
-  — el registro de auditoría completo, D1-D56 + E1-E7, con el razonamiento,
-  las correcciones sobre la marcha, y los cruces contra principios/taste/
-  backlog/`cross-reference.md`. Léelo si necesitás el *por qué* completo de
-  algo, o la evidencia exacta de código detrás de una decisión (`Dn`).
-- **[2026-07-23-mapa-flujo-app.md](../2026-07-23-mapa-flujo-app.md)** — el
-  trazado "pasa por X función, hace X cosa" del sistema actual (CLI+daemon),
-  con cita `archivo:línea` en cada paso, 17 tramos. Es la evidencia de base
-  que alimentó las decisiones — léelo si necesitás entender cómo funciona
-  HOY una pieza específica antes de portarla.
-
-Estos 9 documentos de acá son la síntesis limpia de esos dos — para
-implementar, empezá acá; para auditar una decisión puntual, seguí el link
-`Dn`/`En` hasta el registro.
+El registro conserva hipótesis y decisiones superseded para trazabilidad. Este
+directorio es el spec limpio vigente.

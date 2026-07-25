@@ -4,9 +4,25 @@ sv-playbook exists so a team can delegate the coordinated operation of AI agents
 
 ## Language
 
+**sv-playbook App**:
+The complete product through which a Human delegates and observes coordinated agent work. It includes the Backend and any optional Human or Agent clients.
+_Avoid_: Runtime, methodology, CLI
+
+**Backend**:
+The persistent application authority that owns operational state, exposes Human- and Agent-facing use cases, and executes deterministic lifecycle work.
+_Avoid_: Runtime Host, CLI wrapper, generic HTTP façade
+
 **Runtime**:
-The product that coordinates, constrains, observes, and recovers agent work across projects, roles, models, and providers. Teams delegate agent operation to it.
-_Avoid_: Methodology, verifier, prompt collection
+The internal Backend subsystem that coordinates, constrains, observes, and recovers durable agent work.
+_Avoid_: The complete product, frontend, methodology
+
+**Agent Execution**:
+The Backend capability that prepares a run-scoped context, workspace or conversation, MCP capability, and Harness invocation. It is an internal boundary, not a separate service or authority.
+_Avoid_: Agent Runtime service, dispatch, individual Agent
+
+**Operational Store**:
+The authoritative persistent state of a running sv-playbook App instance. Only the Backend has application credentials to mutate it.
+_Avoid_: Repository source files, test database, verification fixture
 
 **Methodology**:
 The configurable rules, roles, quality criteria, and working practices enforced or surfaced by the Runtime. It is part of the product, not the whole product.
@@ -44,13 +60,9 @@ _Avoid_: Custom agent loop, provider-specific business logic
 The Human-approved interpretation of what should be achieved: problem, desired outcome, audience, examples and counterexamples, boundaries, constraints, priorities, chosen trade-offs, observable success, open questions, and assumptions. It distinguishes human-stated facts from inferred or proposed content and governs planning without forwarding the full discovery conversation.
 _Avoid_: Raw prompt, technical implementation plan, unconfirmed inference
 
-**Delivery Orchestrator**:
-The operational agent role that coordinates delivery within approved intent and delegates implementation and review.
-_Avoid_: Founder Interface, implementer, TL with product authority
-
 **Implementer**:
-An execution role responsible for producing a scoped change and its test evidence for one packet.
-_Avoid_: Planner, Delivery Orchestrator
+An execution role responsible for producing a scoped change and its test evidence for one task.
+_Avoid_: Planner, Human Interface
 
 **Reviewer**:
 An independent judgment role responsible for evaluating a proposed change and its tests against requirements, principles, and risk.
@@ -61,7 +73,5 @@ _Avoid_: Implementer, merge automation
 > **Human:** The product must resume work without me restating prior decisions.
 >
 > **Human Interface:** I will record that product decision and turn it into approved work.
->
-> **Delivery Orchestrator:** I will coordinate the Implementer and Reviewer under that approved intent.
 >
 > **Runtime:** I will preserve state, apply deterministic gates, and perform the operational transitions around their judgment.
