@@ -52,9 +52,7 @@ export async function fetchSession(): Promise<SessionResult> {
   return { ok: false, reason: await parseProblemReason(response) };
 }
 
-export async function submitBootstrap(
-  token: string,
-): Promise<BootstrapResult> {
+export async function submitBootstrap(token: string): Promise<BootstrapResult> {
   let response: Response;
   try {
     response = await fetch("/api/auth/bootstrap", {

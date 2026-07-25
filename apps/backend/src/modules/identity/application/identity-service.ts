@@ -36,9 +36,7 @@ export interface IdentityRepository {
     session: HumanSessionRecord;
   }): Promise<boolean>;
 
-  findSessionByTokenHash(
-    tokenHash: string,
-  ): Promise<HumanSessionRecord | null>;
+  findSessionByTokenHash(tokenHash: string): Promise<HumanSessionRecord | null>;
 
   revokeSession(id: string, revokedAt: Date): Promise<void>;
 }

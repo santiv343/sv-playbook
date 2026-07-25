@@ -14,7 +14,11 @@ const noop = () => {};
 describe("BootstrapForm", () => {
   it("renders a single-use token form with no prefilled value", () => {
     const html = renderToStaticMarkup(
-      <BootstrapForm pending={false} errorMessage={null} onSubmitToken={noop} />,
+      <BootstrapForm
+        pending={false}
+        errorMessage={null}
+        onSubmitToken={noop}
+      />,
     );
     expect(html).toContain('data-auth-form="bootstrap"');
     expect(html).toContain('name="token"');

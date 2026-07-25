@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SessionResult } from "./auth-api.js";
-import {
-  deriveAuthView,
-  type SessionQueryState,
-} from "./auth-view-model.js";
+import { deriveAuthView, type SessionQueryState } from "./auth-view-model.js";
 
 // View-model derivation for the auth feature (PKG-020). Pure and testable
 // without a QueryClient, mirroring the health feature pattern.

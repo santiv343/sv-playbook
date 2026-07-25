@@ -144,9 +144,10 @@ describe("authorizeSessionToken", () => {
     if (!redeemed.ok) throw new Error("redeem failed");
 
     clock.advance(60_001);
-    expect(await service.authorizeSessionToken(redeemed.sessionToken)).toEqual(
-      { ok: false, reason: "session-expired" },
-    );
+    expect(await service.authorizeSessionToken(redeemed.sessionToken)).toEqual({
+      ok: false,
+      reason: "session-expired",
+    });
   });
 
   it("reports session-expired after revocation (AC3)", async () => {
@@ -156,9 +157,10 @@ describe("authorizeSessionToken", () => {
     if (!redeemed.ok) throw new Error("redeem failed");
 
     await service.logoutSession(redeemed.sessionToken);
-    expect(await service.authorizeSessionToken(redeemed.sessionToken)).toEqual(
-      { ok: false, reason: "session-expired" },
-    );
+    expect(await service.authorizeSessionToken(redeemed.sessionToken)).toEqual({
+      ok: false,
+      reason: "session-expired",
+    });
   });
 });
 
@@ -172,9 +174,7 @@ describe("logoutSession", () => {
     expect(await service.logoutSession(redeemed.sessionToken)).toEqual({
       ok: true,
     });
-    const session = repository
-      .dumpRows()
-      .find((row) => row.kind === "session");
+    const session = repository.dumpRows().find((row) => row.kind === "session");
     expect(session?.revokedAt).not.toBeNull();
 
     // A second logout on the same token is not a success.

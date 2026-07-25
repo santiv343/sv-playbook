@@ -12,10 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import { createIdentityService } from "../application/identity-service.js";
 import { createInMemoryIdentityRepository } from "../application/in-memory-identity-repository.js";
-import {
-  createAuthPlugin,
-  SESSION_COOKIE_NAME,
-} from "./auth-plugin.js";
+import { createAuthPlugin, SESSION_COOKIE_NAME } from "./auth-plugin.js";
 
 // HTTP semantics of the auth plugin (PKG-020), without Postgres: cookie
 // attributes, Origin validation, typed problem bodies, and the guarantee
@@ -117,9 +114,7 @@ describe("POST /api/auth/bootstrap", () => {
       payload: { token: "wrong-token-with-enough-entropy-000000000000" },
     });
     expect(wrong.statusCode).toBe(401);
-    expect(wrong.headers["content-type"]).toContain(
-      "application/problem+json",
-    );
+    expect(wrong.headers["content-type"]).toContain("application/problem+json");
     expect(wrong.headers["set-cookie"]).toBeUndefined();
     const wrongProblem = authProblemSchema.parse(wrong.json());
     expect(wrongProblem.type).toBe(AUTH_PROBLEM_TYPES.unauthenticated);
@@ -241,9 +236,7 @@ describe("GET /api/auth/session", () => {
     expect(response.statusCode).toBe(200);
     const session = sessionInfoSchema.parse(response.json());
     expect(session.status).toBe("active");
-    expect(response.body).not.toContain(
-      extractSessionCookie(cookie).token,
-    );
+    expect(response.body).not.toContain(extractSessionCookie(cookie).token);
   });
 
   it("returns 401 session-expired for an expired cookie (AC3)", async () => {

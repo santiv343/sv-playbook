@@ -74,141 +74,144 @@ function sessionCookieFrom(setCookie: string | string[] | undefined): string {
   return header!;
 }
 
-describe.runIf(FILE_URL)("auth plugin against real Postgres (integration)", () => {
-  beforeAll(async () => {
-    const admin = new pg.Client(adminUrl(FILE_URL!));
-    await admin.connect();
-    const dbName = new URL(FILE_URL!).pathname.slice(1);
-    await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-    await admin.query(`CREATE DATABASE ${dbName}`);
-    await admin.end();
+describe.runIf(FILE_URL)(
+  "auth plugin against real Postgres (integration)",
+  () => {
+    beforeAll(async () => {
+      const admin = new pg.Client(adminUrl(FILE_URL!));
+      await admin.connect();
+      const dbName = new URL(FILE_URL!).pathname.slice(1);
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${dbName}`);
+      await admin.end();
 
-    const db = createDatabase(FILE_URL!);
-    const result = await migrateToLatest(db);
-    await destroyDatabase(db);
-    expect(result.ok).toBe(true);
-  });
+      const db = createDatabase(FILE_URL!);
+      const result = await migrateToLatest(db);
+      await destroyDatabase(db);
+      expect(result.ok).toBe(true);
+    });
 
-  afterAll(async () => {
-    const admin = new pg.Client(adminUrl(FILE_URL!));
-    await admin.connect();
-    const dbName = new URL(FILE_URL!).pathname.slice(1);
-    await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-    await admin.end();
-  });
+    afterAll(async () => {
+      const admin = new pg.Client(adminUrl(FILE_URL!));
+      await admin.connect();
+      const dbName = new URL(FILE_URL!).pathname.slice(1);
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.end();
+    });
 
-  it("AC1/AC2: one session per token, durable in Postgres; replay fails", async () => {
-    const db = createDatabase(FILE_URL!);
-    const token = TOKEN_AC1;
-    const app = await createApp(db, token);
-    try {
-      const redeemed = await app.inject({
-        method: "POST",
-        url: "/api/auth/bootstrap",
-        headers: { origin: ALLOWED_ORIGIN },
-        payload: { token },
-      });
-      expect(redeemed.statusCode).toBe(201);
+    it("AC1/AC2: one session per token, durable in Postgres; replay fails", async () => {
+      const db = createDatabase(FILE_URL!);
+      const token = TOKEN_AC1;
+      const app = await createApp(db, token);
+      try {
+        const redeemed = await app.inject({
+          method: "POST",
+          url: "/api/auth/bootstrap",
+          headers: { origin: ALLOWED_ORIGIN },
+          payload: { token },
+        });
+        expect(redeemed.statusCode).toBe(201);
 
-      const count = await sql<{ count: string }>`
+        const count = await sql<{ count: string }>`
         SELECT count(*)::text AS count FROM human_sessions WHERE kind = 'session'
       `.execute(db);
-      expect(count.rows[0]!.count).toBe("1");
+        expect(count.rows[0]!.count).toBe("1");
 
-      const replay = await app.inject({
-        method: "POST",
-        url: "/api/auth/bootstrap",
-        headers: { origin: ALLOWED_ORIGIN },
-        payload: { token },
-      });
-      expect(replay.statusCode).toBe(401);
-    } finally {
-      await app.close();
-      await destroyDatabase(db);
-    }
-  });
+        const replay = await app.inject({
+          method: "POST",
+          url: "/api/auth/bootstrap",
+          headers: { origin: ALLOWED_ORIGIN },
+          payload: { token },
+        });
+        expect(replay.statusCode).toBe(401);
+      } finally {
+        await app.close();
+        await destroyDatabase(db);
+      }
+    });
 
-  it("AC6: a restarted backend keeps the live session (durability)", async () => {
-    // First "process": redeem and hold the cookie.
-    const db1 = createDatabase(FILE_URL!);
-    const token = TOKEN_RESTART;
-    const app1 = await createApp(db1, token);
-    let cookie: string;
-    try {
-      const redeemed = await app1.inject({
-        method: "POST",
-        url: "/api/auth/bootstrap",
-        headers: { origin: ALLOWED_ORIGIN },
-        payload: { token },
-      });
-      expect(redeemed.statusCode).toBe(201);
-      cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
-    } finally {
-      await app1.close();
-      await destroyDatabase(db1);
-    }
+    it("AC6: a restarted backend keeps the live session (durability)", async () => {
+      // First "process": redeem and hold the cookie.
+      const db1 = createDatabase(FILE_URL!);
+      const token = TOKEN_RESTART;
+      const app1 = await createApp(db1, token);
+      let cookie: string;
+      try {
+        const redeemed = await app1.inject({
+          method: "POST",
+          url: "/api/auth/bootstrap",
+          headers: { origin: ALLOWED_ORIGIN },
+          payload: { token },
+        });
+        expect(redeemed.statusCode).toBe(201);
+        cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
+      } finally {
+        await app1.close();
+        await destroyDatabase(db1);
+      }
 
-    // Second "process": new connection pool, new Fastify instance, same DB.
-    const db2 = createDatabase(FILE_URL!);
-    const app2 = await createApp(db2, token);
-    try {
-      const session = await app2.inject({
-        method: "GET",
-        url: "/api/auth/session",
-        headers: { cookie },
-      });
-      expect(session.statusCode).toBe(200);
+      // Second "process": new connection pool, new Fastify instance, same DB.
+      const db2 = createDatabase(FILE_URL!);
+      const app2 = await createApp(db2, token);
+      try {
+        const session = await app2.inject({
+          method: "GET",
+          url: "/api/auth/session",
+          headers: { cookie },
+        });
+        expect(session.statusCode).toBe(200);
 
-      // Provisioning the same token on restart must not resurrect redemption.
-      const replay = await app2.inject({
-        method: "POST",
-        url: "/api/auth/bootstrap",
-        headers: { origin: ALLOWED_ORIGIN },
-        payload: { token },
-      });
-      expect(replay.statusCode).toBe(401);
-    } finally {
-      await app2.close();
-      await destroyDatabase(db2);
-    }
-  });
+        // Provisioning the same token on restart must not resurrect redemption.
+        const replay = await app2.inject({
+          method: "POST",
+          url: "/api/auth/bootstrap",
+          headers: { origin: ALLOWED_ORIGIN },
+          payload: { token },
+        });
+        expect(replay.statusCode).toBe(401);
+      } finally {
+        await app2.close();
+        await destroyDatabase(db2);
+      }
+    });
 
-  it("AC5: logout revokes durably across connections", async () => {
-    const db1 = createDatabase(FILE_URL!);
-    const token = TOKEN_LOGOUT;
-    const app1 = await createApp(db1, token);
-    let cookie: string;
-    try {
-      const redeemed = await app1.inject({
-        method: "POST",
-        url: "/api/auth/bootstrap",
-        headers: { origin: ALLOWED_ORIGIN },
-        payload: { token },
-      });
-      cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
-      const logout = await app1.inject({
-        method: "POST",
-        url: "/api/auth/logout",
-        headers: { origin: ALLOWED_ORIGIN, cookie },
-      });
-      expect(logout.statusCode).toBe(200);
-    } finally {
-      await app1.close();
-      await destroyDatabase(db1);
-    }
+    it("AC5: logout revokes durably across connections", async () => {
+      const db1 = createDatabase(FILE_URL!);
+      const token = TOKEN_LOGOUT;
+      const app1 = await createApp(db1, token);
+      let cookie: string;
+      try {
+        const redeemed = await app1.inject({
+          method: "POST",
+          url: "/api/auth/bootstrap",
+          headers: { origin: ALLOWED_ORIGIN },
+          payload: { token },
+        });
+        cookie = sessionCookieFrom(redeemed.headers["set-cookie"]);
+        const logout = await app1.inject({
+          method: "POST",
+          url: "/api/auth/logout",
+          headers: { origin: ALLOWED_ORIGIN, cookie },
+        });
+        expect(logout.statusCode).toBe(200);
+      } finally {
+        await app1.close();
+        await destroyDatabase(db1);
+      }
 
-    const db2 = createDatabase(FILE_URL!);
-    const app2 = await createApp(db2, token);
-    try {
-      const session = await app2.inject({
-        method: "GET",
-        url: "/api/auth/session",
-        headers: { cookie },
-      });
-      expect(session.statusCode).toBe(401);
-    } finally {
-      await app2.close();
-      await destroyDatabase(db2);
-    }
-  });
-});
+      const db2 = createDatabase(FILE_URL!);
+      const app2 = await createApp(db2, token);
+      try {
+        const session = await app2.inject({
+          method: "GET",
+          url: "/api/auth/session",
+          headers: { cookie },
+        });
+        expect(session.statusCode).toBe(401);
+      } finally {
+        await app2.close();
+        await destroyDatabase(db2);
+      }
+    });
+  },
+);

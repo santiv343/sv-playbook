@@ -21,9 +21,7 @@ describe("bootstrapRequestSchema", () => {
   });
 
   it("rejects an empty or missing token", () => {
-    expect(bootstrapRequestSchema.safeParse({ token: "" }).success).toBe(
-      false,
-    );
+    expect(bootstrapRequestSchema.safeParse({ token: "" }).success).toBe(false);
     expect(bootstrapRequestSchema.safeParse({}).success).toBe(false);
   });
 });

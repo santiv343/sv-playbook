@@ -51,10 +51,7 @@ function bootstrapRecord(tokenHash: string): HumanSessionRecord {
   };
 }
 
-function sessionRecord(
-  tokenHash: string,
-  expiresAt: Date,
-): HumanSessionRecord {
+function sessionRecord(tokenHash: string, expiresAt: Date): HumanSessionRecord {
   return {
     id: randomUUID(),
     kind: "session",
@@ -132,10 +129,7 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
       const redeemOld = await repo.redeemBootstrap({
         tokenHash: hash,
         consumedAt: new Date(),
-        session: sessionRecord(
-          hashToken("s-x"),
-          new Date(Date.now() + 1000),
-        ),
+        session: sessionRecord(hashToken("s-x"), new Date(Date.now() + 1000)),
       });
       expect(redeemOld).toBe(false);
     } finally {

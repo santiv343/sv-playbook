@@ -10,13 +10,8 @@ export {
   type IdentityServiceDeps,
 } from "./application/identity-service.js";
 export { hashToken } from "./domain/tokens.js";
-export type {
-  ActiveSession,
-  HumanSessionRecord,
-} from "./domain/session.js";
-export {
-  createPostgresIdentityRepository,
-} from "./infrastructure/postgres-identity-repository.js";
+export type { ActiveSession, HumanSessionRecord } from "./domain/session.js";
+export { createPostgresIdentityRepository } from "./infrastructure/postgres-identity-repository.js";
 export type {
   HumanSessionsTable,
   IdentityDatabaseSchema,

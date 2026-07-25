@@ -49,7 +49,8 @@ export function AuthPage() {
 
   const logout = useMutation({
     mutationFn: submitLogout,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
   });
 
   const view = deriveAuthView({ status: session.status, data: session.data });

@@ -61,10 +61,7 @@ export function createPostgresIdentityRepository(
           .where("kind", "=", "bootstrap")
           .where("consumed_at", "is", null)
           .execute();
-        await trx
-          .insertInto("human_sessions")
-          .values(toRow(record))
-          .execute();
+        await trx.insertInto("human_sessions").values(toRow(record)).execute();
         return "provisioned" as const;
       });
     },
@@ -83,10 +80,7 @@ export function createPostgresIdentityRepository(
         if (consumed.numUpdatedRows !== 1n) {
           return false;
         }
-        await trx
-          .insertInto("human_sessions")
-          .values(toRow(session))
-          .execute();
+        await trx.insertInto("human_sessions").values(toRow(session)).execute();
         return true;
       });
     },

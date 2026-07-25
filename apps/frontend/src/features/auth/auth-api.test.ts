@@ -29,7 +29,9 @@ afterEach(() => {
 
 describe("fetchSession", () => {
   it("parses an active session", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, ACTIVE_SESSION));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, ACTIVE_SESSION));
     vi.stubGlobal("fetch", fetchMock);
     const result = await fetchSession();
     expect(result).toEqual({ ok: true, session: ACTIVE_SESSION });
