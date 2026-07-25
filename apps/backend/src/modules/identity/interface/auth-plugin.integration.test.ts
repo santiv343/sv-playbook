@@ -1,5 +1,4 @@
 import { sql } from "kysely";
-import type { Kysely } from "kysely";
 import Fastify, { type FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,15 +10,8 @@ import {
 } from "../../../platform/postgres/connection.js";
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
 import { createIdentityService } from "../application/identity-service.js";
-import type { IdentityDatabaseSchema } from "../infrastructure/identity-database.js";
 import { createPostgresIdentityRepository } from "../infrastructure/postgres-identity-repository.js";
 import { createAuthPlugin } from "./auth-plugin.js";
-
-// PKG-029 extends the platform DatabaseSchema with HumanSessionsTable (the
-// identity-owned slice); until then this cast is the documented seam.
-function asIdentityDb(db: Database): Kysely<IdentityDatabaseSchema> {
-  return db as unknown as Kysely<IdentityDatabaseSchema>;
-}
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -52,7 +44,7 @@ async function createApp(
   bootstrapToken: string,
 ): Promise<FastifyInstance> {
   const service = createIdentityService({
-    repository: createPostgresIdentityRepository(asIdentityDb(db)),
+    repository: createPostgresIdentityRepository(db),
     now: () => new Date(),
     sessionTtlMs: 3_600_000,
   });

@@ -11,8 +11,8 @@ import {
 } from "kysely";
 
 // Kysely view of the app_events table (migration 012). Authored here, in the
-// events platform module; the slice integration package adds it to the
-// global DatabaseSchema in platform/postgres/connection.ts.
+// events platform module; the global DatabaseSchema in
+// platform/postgres/connection.ts references this shape (single source).
 export interface AppEventsTable {
   // pg returns int8 as string; the store converts to number at the boundary.
   sequence: GeneratedAlways<string>;
@@ -27,14 +27,9 @@ export interface AppEventsSchema {
 }
 
 export type EventDatabase = Kysely<AppEventsSchema>;
-type EventExecutor = Kysely<AppEventsSchema> | Transaction<AppEventsSchema>;
-
-// Until the integration package extends DatabaseSchema with app_events, the
-// global Database type does not know the table. This single, explicit cast
-// is the adapter; once the schema includes app_events it becomes a no-op.
-export function asEventDatabase<DB>(db: Kysely<DB>): EventDatabase {
-  return db as unknown as EventDatabase;
-}
+type EventExecutor<DB extends AppEventsSchema> =
+  | Kysely<DB>
+  | Transaction<DB>;
 
 export interface NewAppEvent {
   readonly eventType: string;
@@ -70,14 +65,30 @@ function toAppEvent(row: {
 // committed (the catch-up/live gap-freedom invariant).
 const APP_EVENTS_WRITER_LOCK_ID = sql`727022`;
 
-async function takeEventWriterLock(db: EventExecutor): Promise<void> {
+// Kysely schema types are invariant: a Kysely over the integrated
+// DatabaseSchema is NOT assignable to Kysely<AppEventsSchema>, and the query
+// builder cannot resolve insert/select shapes over an unresolved generic.
+// The query helpers below are therefore typed on the concrete events slice,
+// and the generic entry points narrow the executor exactly once, here —
+// this private function replaces the exported asEventDatabase seam
+// (PKG-029). It is sound: the executor is the same pg connection/transaction;
+// only the compile-time table view changes.
+type ConcreteExecutor = Kysely<AppEventsSchema> | Transaction<AppEventsSchema>;
+
+function asConcreteExecutor<DB extends AppEventsSchema>(
+  db: EventExecutor<DB>,
+): ConcreteExecutor {
+  return db as unknown as ConcreteExecutor;
+}
+
+async function takeEventWriterLock(db: ConcreteExecutor): Promise<void> {
   await sql`SELECT pg_advisory_xact_lock(${APP_EVENTS_WRITER_LOCK_ID})`.execute(
     db,
   );
 }
 
 async function insertAppEventLocked(
-  db: EventExecutor,
+  db: ConcreteExecutor,
   event: NewAppEvent,
 ): Promise<AppEvent> {
   // Both guards run on the write path, inside the caller's transaction when
@@ -102,26 +113,26 @@ async function insertAppEventLocked(
 // the gapless invariant when composed with other statements (review D1/D2).
 // Given a bare database handle it opens its own transaction so the
 // transaction-scoped lock covers the insert.
-export async function insertAppEvent(
-  db: EventExecutor,
+export async function insertAppEvent<DB extends AppEventsSchema>(
+  db: EventExecutor<DB>,
   event: NewAppEvent,
 ): Promise<AppEvent> {
   if (db.isTransaction) {
-    await takeEventWriterLock(db);
-    return insertAppEventLocked(db, event);
+    await takeEventWriterLock(asConcreteExecutor(db));
+    return insertAppEventLocked(asConcreteExecutor(db), event);
   }
-  return (db as EventDatabase).transaction().execute(async (trx) => {
-    await takeEventWriterLock(trx);
-    return insertAppEventLocked(trx, event);
+  return (db as Kysely<DB>).transaction().execute(async (trx) => {
+    await takeEventWriterLock(asConcreteExecutor(trx));
+    return insertAppEventLocked(asConcreteExecutor(trx), event);
   });
 }
 
-export async function listAppEventsAfter(
-  db: EventExecutor,
+export async function listAppEventsAfter<DB extends AppEventsSchema>(
+  db: EventExecutor<DB>,
   afterSequence: number,
   limit: number,
 ): Promise<AppEvent[]> {
-  const rows = await db
+  const rows = await asConcreteExecutor(db)
     .selectFrom("app_events")
     .select(["sequence", "event_id", "event_type", "occurred_at", "payload"])
     .where("sequence", ">", sql<string>`${afterSequence}`)
@@ -137,19 +148,21 @@ export async function listAppEventsAfter(
 // validation happen inside the transaction as well, so a rejected event also
 // rolls back the mutation.
 //
-// The transaction is typed over AppEventsSchema only; the integration
-// package that merges app_events into the global DatabaseSchema decides how
-// module mutations type their own tables inside the callback (raw sql works
-// regardless).
-export async function withMutationAndEvent<T>(
-  db: EventDatabase,
+// Generic over any schema that includes app_events (PKG-029 merged the S0
+// tables into the global DatabaseSchema, so module mutations type their own
+// tables directly on the callback transaction — no casts).
+export async function withMutationAndEvent<
+  T,
+  DB extends AppEventsSchema = AppEventsSchema,
+>(
+  db: Kysely<DB>,
   event: NewAppEvent,
-  mutate: (trx: Transaction<AppEventsSchema>) => Promise<T>,
+  mutate: (trx: Transaction<DB>) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
-    await takeEventWriterLock(trx);
+    await takeEventWriterLock(asConcreteExecutor(trx));
     const result = await mutate(trx);
-    await insertAppEventLocked(trx, event);
+    await insertAppEventLocked(asConcreteExecutor(trx), event);
     return result;
   });
 }

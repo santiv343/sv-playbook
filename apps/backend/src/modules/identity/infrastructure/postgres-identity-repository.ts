@@ -1,11 +1,7 @@
-import type { Kysely } from "kysely";
-
+import type { Database } from "../../../platform/postgres/connection.js";
 import type { IdentityRepository } from "../application/identity-service.js";
 import type { HumanSessionRecord } from "../domain/session.js";
-import type {
-  HumanSessionsTable,
-  IdentityDatabaseSchema,
-} from "./identity-database.js";
+import type { HumanSessionsTable } from "./identity-database.js";
 
 // Postgres adapter for the identity repository port (PKG-020). All token
 // material arrives already hashed; raw tokens never reach this layer.
@@ -37,8 +33,10 @@ function toRow(record: HumanSessionRecord): Row {
   };
 }
 
+// The adapter is typed on the integrated DatabaseSchema (PKG-029); it
+// queries only the identity-owned human_sessions table.
 export function createPostgresIdentityRepository(
-  db: Kysely<IdentityDatabaseSchema>,
+  db: Database,
 ): IdentityRepository {
   return {
     async ensureActiveBootstrap(record) {

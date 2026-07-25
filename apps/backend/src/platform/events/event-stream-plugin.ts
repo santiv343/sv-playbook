@@ -3,13 +3,17 @@ import {
   type AppEvent,
 } from "@sv-playbook/contracts/events";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
 
 import { sendProblem } from "../http/problem.js";
 import type { HumanSessionAuthorizer } from "./authorizer.js";
-import { listAppEventsAfter, type EventDatabase } from "./event-store.js";
+import {
+  listAppEventsAfter,
+  type AppEventsSchema,
+} from "./event-store.js";
 
-export interface EventStreamRouteDeps {
-  readonly db: EventDatabase;
+export interface EventStreamRouteDeps<DB extends AppEventsSchema> {
+  readonly db: Kysely<DB>;
   readonly authorizer: HumanSessionAuthorizer;
   // Injectable cadence knobs; production defaults below, tests go faster.
   readonly pollIntervalMs?: number;
@@ -50,9 +54,9 @@ function formatSseEvent(event: AppEvent): string {
 // query, so the catch-up→live transition cannot skip or replay an event —
 // anything committed after the last delivered sequence is delivered exactly
 // once by the next poll. Keepalives are SSE comments, never product events.
-export function registerEventStreamRoutes(
+export function registerEventStreamRoutes<DB extends AppEventsSchema>(
   app: FastifyInstance,
-  deps: EventStreamRouteDeps,
+  deps: EventStreamRouteDeps<DB>,
 ): void {
   const pollIntervalMs = deps.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const keepaliveMs = deps.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;

@@ -16,7 +16,7 @@ import {
 } from "../postgres/connection.js";
 import { migrateToLatest } from "../postgres/migrator.js";
 import type { HumanSessionAuthorizer } from "./authorizer.js";
-import { asEventDatabase, insertAppEvent } from "./event-store.js";
+import { insertAppEvent } from "./event-store.js";
 import { registerEventStreamRoutes } from "./event-stream-plugin.js";
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
@@ -52,7 +52,7 @@ async function startServer(
 ): Promise<{ app: FastifyInstance; baseUrl: string }> {
   const app = Fastify({ logger: false });
   registerEventStreamRoutes(app, {
-    db: asEventDatabase(db),
+    db,
     authorizer,
     pollIntervalMs: 25,
     keepaliveMs: 60,
@@ -140,7 +140,7 @@ describe.runIf(FILE_URL)("GET /api/events (integration)", () => {
   });
 
   it("PKG-022-AC2: reconnect from sequence N delivers N+1 exactly once", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     const e1 = await insertAppEvent(eventDb, {
       eventType: "task.status-changed",
       payload: { taskId: "t-1", status: "ready" },
@@ -182,7 +182,7 @@ describe.runIf(FILE_URL)("GET /api/events (integration)", () => {
   });
 
   it("PKG-022-AC3: an event committed during catch-up is not lost", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     const e1 = await insertAppEvent(eventDb, {
       eventType: "a",
       payload: { n: 1 },

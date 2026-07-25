@@ -1,6 +1,6 @@
 import { PROJECT_EVENT_TYPES } from "@sv-playbook/contracts/projects";
 import { UnsafeEventPayloadError } from "@sv-playbook/contracts/events";
-import { sql, type Kysely } from "kysely";
+import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -10,15 +10,8 @@ import {
   type Database,
 } from "../../../platform/postgres/connection.js";
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
-import {
-  asEventDatabase,
-  withMutationAndEvent,
-} from "../../../platform/events/event-store.js";
+import { withMutationAndEvent } from "../../../platform/events/event-store.js";
 import { digestIntentPayload } from "../domain/intent.js";
-import {
-  asProjectsTransaction,
-  type ProjectsDatabaseSchema,
-} from "./projects-database.js";
 import { createPostgresProjectsRepository } from "./postgres-projects-repository.js";
 
 // Repository integration tests against real Postgres (PKG-021). This file
@@ -42,10 +35,6 @@ function adminUrl(serverUrl: string): string {
   const url = new URL(serverUrl);
   url.pathname = "/postgres";
   return url.toString();
-}
-
-function asProjectsDb(db: Database): Kysely<ProjectsDatabaseSchema> {
-  return db as unknown as Kysely<ProjectsDatabaseSchema>;
 }
 
 const SESSION = "22222222-2222-4222-8222-222222222222";
@@ -124,7 +113,7 @@ describe.runIf(FILE_URL)(
     });
 
     it("creates project + intent v1 and reads back the active intent", async () => {
-      const pdb = asProjectsDb(db);
+      const pdb = db;
       await pdb.transaction().execute(async (trx) => {
         await trx
           .insertInto("projects")
@@ -150,11 +139,10 @@ describe.runIf(FILE_URL)(
     });
 
     it("PKG-021-AC1: project + intent + event roll back together when the event fails", async () => {
-      const repo = createPostgresProjectsRepository(asProjectsDb(db));
-      const eventDb = asEventDatabase(db);
-      await expect(
+      const repo = createPostgresProjectsRepository(db);
+            await expect(
         withMutationAndEvent(
-          eventDb,
+          db,
           {
             eventType: PROJECT_EVENT_TYPES.projectCreated,
             // Forbidden field: the write-path gate rejects the event inside the
@@ -163,7 +151,7 @@ describe.runIf(FILE_URL)(
           },
           async (trx) => {
             await repo.insertProjectWithInitialIntent(
-              asProjectsTransaction(trx),
+              trx,
               {
                 id: PROJECT_ID,
                 name: "sv-playbook",
@@ -196,7 +184,7 @@ describe.runIf(FILE_URL)(
     });
 
     it("enforces append-only intent_versions at the storage layer (AC3)", async () => {
-      const pdb = asProjectsDb(db);
+      const pdb = db;
       await pdb.transaction().execute(async (trx) => {
         await trx
           .insertInto("projects")
@@ -224,7 +212,7 @@ describe.runIf(FILE_URL)(
     });
 
     it("rejects a broken parent chain and an unknown active version (constraints)", async () => {
-      const pdb = asProjectsDb(db);
+      const pdb = db;
       await pdb.transaction().execute(async (trx) => {
         await trx
           .insertInto("projects")
@@ -256,7 +244,7 @@ describe.runIf(FILE_URL)(
     });
 
     it("PKG-021-AC2: two concurrent CAS activations — exactly one wins", async () => {
-      const pdb = asProjectsDb(db);
+      const pdb = db;
       await pdb.transaction().execute(async (trx) => {
         await trx
           .insertInto("projects")
@@ -274,10 +262,10 @@ describe.runIf(FILE_URL)(
       // version row in the same transaction (the deferred FK requires it).
       const db2 = createDatabase(FILE_URL!);
       try {
-        const repo = createPostgresProjectsRepository(asProjectsDb(db));
+        const repo = createPostgresProjectsRepository(db);
         const race = async (handle: Database, marker: string) =>
           handle.transaction().execute(async (trx) => {
-            const exec = asProjectsTransaction(trx);
+            const exec = trx;
             const won = await repo.activateIntentVersion(exec, {
               projectId: PROJECT_ID,
               expectedVersion: 1,
@@ -305,13 +293,13 @@ describe.runIf(FILE_URL)(
         await destroyDatabase(db2);
       }
 
-      const repo = createPostgresProjectsRepository(asProjectsDb(db));
+      const repo = createPostgresProjectsRepository(db);
       expect((await repo.findProject(PROJECT_ID))?.activeIntentVersion).toBe(2);
       expect(await repo.listIntentVersions(PROJECT_ID)).toHaveLength(2);
     });
 
     it("PKG-021-AC4: a new connection reads the same active version (durability)", async () => {
-      const pdb = asProjectsDb(db);
+      const pdb = db;
       await pdb.transaction().execute(async (trx) => {
         await trx
           .insertInto("projects")
@@ -325,7 +313,7 @@ describe.runIf(FILE_URL)(
 
       const db2 = createDatabase(FILE_URL!);
       try {
-        const repo = createPostgresProjectsRepository(asProjectsDb(db2));
+        const repo = createPostgresProjectsRepository(db2);
         const active = await repo.findActiveIntent(PROJECT_ID);
         expect(active?.version).toBe(1);
         expect(active?.digest).toBe(digestIntentPayload(INTENT_V1));

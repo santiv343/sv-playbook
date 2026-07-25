@@ -1,10 +1,23 @@
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 
-// Empty on purpose: PKG-010 creates no application tables. Each feature
-// package extends this schema with the tables it owns (contract §6 budget).
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface DatabaseSchema {}
+import type { HumanSessionsTable } from "../../modules/identity/infrastructure/identity-database.js";
+import type {
+  IntentVersionsTable,
+  ProjectsTable,
+} from "../../modules/projects/infrastructure/projects-database.js";
+import type { AppEventsTable } from "../events/event-store.js";
+
+// The integrated application schema (contract §6 budget). Each table shape
+// is authored exactly once, in the module that owns the table; this schema
+// only references those shapes (PKG-029 merged the S0 tables — the former
+// asIdentityDb / asEventDatabase / asProjectsDatabase casts are gone).
+export interface DatabaseSchema {
+  human_sessions: HumanSessionsTable;
+  app_events: AppEventsTable;
+  projects: ProjectsTable;
+  intent_versions: IntentVersionsTable;
+}
 
 export type Database = Kysely<DatabaseSchema>;
 

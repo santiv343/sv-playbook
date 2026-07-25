@@ -13,27 +13,16 @@ import {
   createIdentityService,
   createPostgresIdentityRepository,
   SESSION_COOKIE_NAME,
-  type IdentityDatabaseSchema,
 } from "../../identity/index.js";
 import { createProjectsService } from "../application/projects-service.js";
-import type { ProjectsDatabaseSchema } from "../infrastructure/projects-database.js";
 import { createPostgresMutationRunner } from "../infrastructure/postgres-mutation-runner.js";
 import { createPostgresProjectsRepository } from "../infrastructure/postgres-projects-repository.js";
 import { createProjectsPlugin } from "./projects-plugin.js";
 
 // Projects plugin against real Postgres (PKG-021): the AC evidence that the
 // HTTP surface, the CAS, the event stream and durable storage behave as one
-// atomic feature (AC1/AC2/AC3/AC4/AC6).
-
-// PKG-029 extends the platform DatabaseSchema with the identity- and
-// projects-owned slices; until then these casts are the documented seam
-// (same pattern as the auth plugin integration test).
-function asIdentityDb(db: Database): Kysely<IdentityDatabaseSchema> {
-  return db as unknown as Kysely<IdentityDatabaseSchema>;
-}
-function asProjectsDb(db: Database): Kysely<ProjectsDatabaseSchema> {
-  return db as unknown as Kysely<ProjectsDatabaseSchema>;
-}
+// atomic feature (AC1/AC2/AC3/AC4/AC6). The integrated DatabaseSchema
+// (PKG-029) types every table directly — no casts.
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -74,13 +63,13 @@ async function createApp(
   bootstrapToken: string,
 ): Promise<BuiltApp> {
   const identity = createIdentityService({
-    repository: createPostgresIdentityRepository(asIdentityDb(db)),
+    repository: createPostgresIdentityRepository(db),
     now: () => new Date(),
     sessionTtlMs: 3_600_000,
   });
   await identity.provisionBootstrapToken(bootstrapToken);
   const service = createProjectsService({
-    repository: createPostgresProjectsRepository(asProjectsDb(db)),
+    repository: createPostgresProjectsRepository(db),
     runner: createPostgresMutationRunner(db),
   });
   const app = Fastify({ logger: false });

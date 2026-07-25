@@ -1,5 +1,6 @@
 import type { IntentPayload } from "@sv-playbook/contracts/projects";
 
+import type { Database } from "../../../platform/postgres/connection.js";
 import type {
   IntentVersionRecord,
   ProjectRecord,
@@ -7,7 +8,6 @@ import type {
 } from "../application/projects-service.js";
 import type {
   IntentVersionsTable,
-  ProjectsDatabase,
   ProjectsExecutor,
   ProjectsTable,
 } from "./projects-database.js";
@@ -61,8 +61,11 @@ function toIntentRow(record: IntentVersionRecord): IntentVersionsTable {
   };
 }
 
+// The adapter is typed on the integrated DatabaseSchema (PKG-029) for
+// reads; writes arrive on the caller's transaction (ProjectsExecutor). It
+// queries only the projects-owned tables.
 export function createPostgresProjectsRepository(
-  db: ProjectsDatabase,
+  db: Database,
 ): ProjectsRepository {
   return {
     async insertProjectWithInitialIntent(exec, project, intent) {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { sql, type Kysely } from "kysely";
+import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -12,14 +12,7 @@ import {
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
 import type { HumanSessionRecord } from "../domain/session.js";
 import { hashToken } from "../domain/tokens.js";
-import type { IdentityDatabaseSchema } from "./identity-database.js";
 import { createPostgresIdentityRepository } from "./postgres-identity-repository.js";
-
-// PKG-029 extends the platform DatabaseSchema with HumanSessionsTable (the
-// identity-owned slice); until then this cast is the documented seam.
-function asIdentityDb(db: Database): Kysely<IdentityDatabaseSchema> {
-  return db as unknown as Kysely<IdentityDatabaseSchema>;
-}
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
@@ -111,7 +104,7 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
   it("provisions idempotently and supersedes on a new token", async () => {
     const db = createDatabase(FILE_URL!);
     try {
-      const repo = createPostgresIdentityRepository(asIdentityDb(db));
+      const repo = createPostgresIdentityRepository(db);
       const hash = hashToken("token-one-with-enough-entropy-0123456789");
       expect(await repo.ensureActiveBootstrap(bootstrapRecord(hash))).toBe(
         "provisioned",
@@ -140,7 +133,7 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
   it("redeems exactly once even under concurrent redemption (AC1)", async () => {
     const db = createDatabase(FILE_URL!);
     try {
-      const repo = createPostgresIdentityRepository(asIdentityDb(db));
+      const repo = createPostgresIdentityRepository(db);
       const hash = hashToken("token-race-with-enough-entropy-0123456789");
       await repo.ensureActiveBootstrap(bootstrapRecord(hash));
 
@@ -175,7 +168,7 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
       new Date(Date.now() + 60_000),
     );
     try {
-      const repo1 = createPostgresIdentityRepository(asIdentityDb(db1));
+      const repo1 = createPostgresIdentityRepository(db1);
       const hash = hashToken("token-durable-with-enough-entropy-0123456");
       await repo1.ensureActiveBootstrap(bootstrapRecord(hash));
       const redeemed = await repo1.redeemBootstrap({
@@ -192,7 +185,7 @@ describe.runIf(FILE_URL)("postgres identity repository (integration)", () => {
     // durable state: session retrievable, bootstrap token consumed.
     const db2 = createDatabase(FILE_URL!);
     try {
-      const repo2 = createPostgresIdentityRepository(asIdentityDb(db2));
+      const repo2 = createPostgresIdentityRepository(db2);
       const found = await repo2.findSessionByTokenHash(sessionHash);
       expect(found?.id).toBe(durableSession.id);
       expect(found?.revokedAt).toBeNull();

@@ -13,7 +13,6 @@ import {
 } from "../postgres/connection.js";
 import { migrateToLatest } from "../postgres/migrator.js";
 import {
-  asEventDatabase,
   insertAppEvent,
   listAppEventsAfter,
   withMutationAndEvent,
@@ -79,7 +78,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   }
 
   it("commits mutation and event atomically", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     const mutationResult = await withMutationAndEvent(
       eventDb,
       {
@@ -101,7 +100,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("PKG-022-AC1: event and mutation roll back together", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     await expect(
       withMutationAndEvent(
         eventDb,
@@ -118,7 +117,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("PKG-022-AC1: rolls back the mutation when the event insert fails", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     // The mutation commits a row; the event then fails (forbidden payload),
     // so the whole transaction must roll back, mutation included.
     await expect(
@@ -139,7 +138,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("PKG-022-AC5: direct inserts reject forbidden payload fields", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     await expect(
       insertAppEvent(eventDb, {
         eventType: "agent.session",
@@ -150,7 +149,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("PKG-022-D1: rejects an event type with control characters and rolls back the mutation", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     // The forged type would inject id:/event:/data: lines into the SSE
     // frame on the wire; the write path must refuse it before it persists.
     await expect(
@@ -175,7 +174,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("PKG-022-D2: direct concurrent inserts hold the writer lock (gapless)", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     // insertAppEvent is a public write path; using it concurrently must
     // keep the same commit-order == sequence-order invariant as the
     // transaction helper.
@@ -196,7 +195,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("assigns gapless contiguous sequences under concurrent writers", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     await Promise.all(
       [0, 1, 2, 3, 4].map((i) =>
         withMutationAndEvent(
@@ -215,7 +214,7 @@ describe.runIf(FILE_URL)("app event store (integration)", () => {
   });
 
   it("returns events after a cursor in ascending sequence order", async () => {
-    const eventDb = asEventDatabase(db);
+    const eventDb = db;
     const first = await insertAppEvent(eventDb, {
       eventType: "a",
       payload: { n: 1 },

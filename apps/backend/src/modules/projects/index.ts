@@ -23,8 +23,6 @@ export {
   digestIntentPayload,
 } from "./domain/intent.js";
 export {
-  asProjectsDatabase,
-  asProjectsTransaction,
   type IntentVersionsTable,
   type ProjectsDatabase,
   type ProjectsDatabaseSchema,
