@@ -15,8 +15,8 @@ integration branch.
 
 | Package | State | Result SHA | Receipt |
 |---|---|---|---|
-| `PKG-000` | active | — | — |
-| `PKG-010` | pending | — | — |
+| `PKG-000` | integrated | 386f1bf | receipts/PKG-000.md |
+| `PKG-010` | ready | — | — |
 | `PKG-020` | pending | — | — |
 | `PKG-022` | pending | — | — |
 | `PKG-021` | pending | — | — |
