@@ -168,6 +168,56 @@ describe.runIf(FILE_URL)("artifacts postgres repository (integration)", () => {
     ).rejects.toThrow(/digest_check/);
   });
 
+  it("PKG-200-FIX1-RED: invalid stage in value JSONB is REJECTED by DB CHECK (negative)", async () => {
+    // RED: no stage CHECK exists yet → this INSERT will SUCCEED, so the
+    // expectation .rejects will FAIL. After adding the CHECK in the migration,
+    // it will PASS.
+    await expect(
+      db
+        .insertInto("artifacts")
+        .values({
+          id: randomUUID(),
+          kind: "planning-cycle-v1",
+          schema_version: "1",
+          value: JSON.stringify({ stage: "invalid-stage", goal: "test" }),
+          digest: INTENT_DIGEST,
+          producer_principal: "agent",
+          producer_attempt_id: ATTEMPT_ID,
+          parent_artifact_ids: [],
+          project_id: PROJECT_ID,
+          intent_version: 1,
+          intent_digest: INTENT_DIGEST,
+          created_at: new Date(),
+        })
+        .execute(),
+    ).rejects.toThrow(/stage_check/i);
+  });
+
+  it("PKG-200-FIX1-GREEN: valid stage in value JSONB is accepted", async () => {
+    await expect(
+      db
+        .insertInto("artifacts")
+        .values({
+          id: randomUUID(),
+          kind: "planning-cycle-v1",
+          schema_version: "1",
+          value: JSON.stringify({
+            stage: "planned",
+            plan: { milestones: [] },
+          }),
+          digest: INTENT_DIGEST,
+          producer_principal: "agent",
+          producer_attempt_id: ATTEMPT_ID,
+          parent_artifact_ids: [],
+          project_id: PROJECT_ID,
+          intent_version: 1,
+          intent_digest: INTENT_DIGEST,
+          created_at: new Date(),
+        })
+        .execute(),
+    ).resolves.toBeDefined();
+  });
+
   it("PKG-200-AC4: invalid producer principal is rejected by DB CHECK", async () => {
     await expect(
       db
