@@ -1,5 +1,19 @@
-// App shell placeholder. Product features live in `src/features/<feature>/`
-// and are created by the feature package that owns them.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+
+import { HealthPage } from "../features/health/HealthPage.js";
+
+const queryClient = new QueryClient();
+
 export function App() {
-  return <h1>sv-playbook</h1>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/health" element={<HealthPage />} />
+          <Route path="*" element={<Navigate to="/health" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
 }
