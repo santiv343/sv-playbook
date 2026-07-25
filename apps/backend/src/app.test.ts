@@ -18,7 +18,7 @@ const ENVIRONMENT: Environment = Object.freeze({
   port: 8080,
   configPath: "unused",
   frontendDistPath: fileURLToPath(
-    new URL("./platform/http/fixtures/dist", import.meta.url),
+    new URL("./platform/http/fixtures/frontend-build", import.meta.url),
   ),
 });
 

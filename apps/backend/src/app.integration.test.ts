@@ -65,7 +65,7 @@ describe.runIf(FILE_URL)(
         port: 8080,
         configPath: "unused",
         frontendDistPath: fileURLToPath(
-          new URL("./platform/http/fixtures/dist", import.meta.url),
+          new URL("./platform/http/fixtures/frontend-build", import.meta.url),
         ),
       });
       const configResult = await loadInstanceConfig(

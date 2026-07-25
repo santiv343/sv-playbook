@@ -4,6 +4,8 @@ import { extname, join, normalize, resolve, sep } from "node:path";
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
+import { PROBLEM_TYPES } from "@sv-playbook/contracts/health";
+
 import { notFoundProblem, sendProblem } from "./problem.js";
 
 // Minimal static file server for the frontend build (same-origin production
@@ -47,7 +49,13 @@ export async function createStaticFrontend(
   ): Promise<FastifyReply> {
     const contentType = CONTENT_TYPES[extname(absolutePath).toLowerCase()];
     if (!contentType) {
-      return sendProblem(reply, notFoundProblem(absolutePath));
+      // Never echo the absolute filesystem path into a problem body.
+      return sendProblem(reply, {
+        type: PROBLEM_TYPES.notFound,
+        title: "Not found",
+        status: 404,
+        observedAt: new Date().toISOString(),
+      });
     }
     return reply
       .header("content-type", contentType)
