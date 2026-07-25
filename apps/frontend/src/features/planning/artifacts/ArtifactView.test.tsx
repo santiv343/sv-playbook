@@ -82,12 +82,8 @@ describe("PKG-200-AC6: view shows provenance/digest/value with NO transcript", (
   it("shows provenance with parents when present", () => {
     const withParents: ArtifactDetail = {
       ...detail,
-      parentArtifactIds: [
-        "00000000-0000-0000-0000-000000000000",
-      ],
-      lineage: [
-        "00000000-0000-0000-0000-000000000000",
-      ],
+      parentArtifactIds: ["00000000-0000-0000-0000-000000000000"],
+      lineage: ["00000000-0000-0000-0000-000000000000"],
     };
     const html = render(<ArtifactView artifact={withParents} />);
     expect(html).toContain("00000000-0000-0000-0000-000000000000");

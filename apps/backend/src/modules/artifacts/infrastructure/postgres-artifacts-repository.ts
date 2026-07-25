@@ -85,9 +85,7 @@ export function createPostgresArtifactsRepository(
       return row ? rowToRecord(row) : undefined;
     },
 
-    async findByIds(
-      ids: readonly string[],
-    ): Promise<ArtifactRecord[]> {
+    async findByIds(ids: readonly string[]): Promise<ArtifactRecord[]> {
       if (ids.length === 0) return [];
       const rows = await db
         .selectFrom("artifacts")
@@ -97,9 +95,7 @@ export function createPostgresArtifactsRepository(
       return rows.map(rowToRecord);
     },
 
-    async listByProject(
-      projectId: string,
-    ): Promise<ArtifactRecord[]> {
+    async listByProject(projectId: string): Promise<ArtifactRecord[]> {
       const rows = await db
         .selectFrom("artifacts")
         .selectAll()

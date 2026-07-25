@@ -37,7 +37,11 @@ export type CreateArtifactInput = {
 
 export interface ArtifactsRepository {
   insert(
-    input: CreateArtifactInput & { id: string; digest: string; createdAt: Date },
+    input: CreateArtifactInput & {
+      id: string;
+      digest: string;
+      createdAt: Date;
+    },
   ): Promise<ArtifactRecord>;
   findById(id: string): Promise<ArtifactRecord | undefined>;
   findByIds(ids: readonly string[]): Promise<ArtifactRecord[]>;
@@ -51,14 +55,12 @@ export interface ArtifactsServiceDeps {
 export interface ArtifactsService {
   createArtifact(input: CreateArtifactInput): Promise<ArtifactRecord>;
   getArtifact(id: string): Promise<ArtifactRecord | undefined>;
+  listByProject(projectId: string): Promise<ArtifactRecord[]>;
   verifyLineage(
     artifactId: string,
     expectedAncestors: readonly string[],
   ): Promise<boolean>;
-  isStale(
-    artifactId: string,
-    activeIntentDigest: string,
-  ): Promise<boolean>;
+  isStale(artifactId: string, activeIntentDigest: string): Promise<boolean>;
 }
 
 export function createArtifactsService(
@@ -85,9 +87,7 @@ export function createArtifactsService(
       const found = new Set(parents.map((p) => p.id));
       for (const pid of input.parentArtifactIds) {
         if (!found.has(pid)) {
-          throw new Error(
-            `parent not found: artifact ${pid} does not exist`,
-          );
+          throw new Error(`parent not found: artifact ${pid} does not exist`);
         }
       }
     }
@@ -104,9 +104,7 @@ export function createArtifactsService(
     });
   }
 
-  async function getArtifact(
-    id: string,
-  ): Promise<ArtifactRecord | undefined> {
+  async function getArtifact(id: string): Promise<ArtifactRecord | undefined> {
     return repository.findById(id);
   }
 
@@ -143,9 +141,14 @@ export function createArtifactsService(
     return artifact.intentDigest !== activeIntentDigest;
   }
 
+  async function listByProject(projectId: string): Promise<ArtifactRecord[]> {
+    return repository.listByProject(projectId);
+  }
+
   return {
     createArtifact,
     getArtifact,
+    listByProject,
     verifyLineage,
     isStale,
   };

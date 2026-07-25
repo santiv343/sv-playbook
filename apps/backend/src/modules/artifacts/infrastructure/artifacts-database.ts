@@ -25,5 +25,4 @@ export interface ArtifactsDatabaseSchema {
 
 export type ArtifactsDatabase = Kysely<ArtifactsDatabaseSchema>;
 export type ArtifactsExecutor =
-  | Kysely<ArtifactsDatabaseSchema>
-  | Transaction<ArtifactsDatabaseSchema>;
+  Kysely<ArtifactsDatabaseSchema> | Transaction<ArtifactsDatabaseSchema>;

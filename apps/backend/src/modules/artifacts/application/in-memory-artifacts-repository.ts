@@ -43,8 +43,6 @@ export class InMemoryArtifactsRepository implements ArtifactsRepository {
   }
 
   async listByProject(projectId: string): Promise<ArtifactRecord[]> {
-    return [...this.store.values()].filter(
-      (r) => r.projectId === projectId,
-    );
+    return [...this.store.values()].filter((r) => r.projectId === projectId);
   }
 }

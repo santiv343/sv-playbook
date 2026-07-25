@@ -161,8 +161,7 @@ export function validatePlanningCycleStageContent(
   const errors: string[] = [];
   switch (cycle.stage) {
     case "intent-snapshot":
-      if (cycle.plan !== null)
-        errors.push("snapshot must not have plan");
+      if (cycle.plan !== null) errors.push("snapshot must not have plan");
       if (cycle.refutationFindings !== null)
         errors.push("snapshot must not have refutation findings");
       if (cycle.humanDecision !== null)

@@ -56,9 +56,7 @@ describe("PKG-200-AC4: invalid stage/schema/lineage fails mechanically", () => {
 
   it("artifacts schema validates digest format", () => {
     expect(() => artifactDigestSchema.parse("not-a-hex")).toThrow();
-    expect(() =>
-      artifactDigestSchema.parse("a".repeat(64)),
-    ).not.toThrow();
+    expect(() => artifactDigestSchema.parse("a".repeat(64))).not.toThrow();
   });
 
   it("planning-cycle-v1 schema rejects an invalid stage", () => {
@@ -194,9 +192,7 @@ describe("PKG-200-AC3: each stage preserves previous fields + producer identity"
     const refuted = planningCycleV1Schema.parse({
       ...base,
       stage: "refuted" as const,
-      refutationFindings: [
-        { findingId: "f1", description: "Risk found" },
-      ],
+      refutationFindings: [{ findingId: "f1", description: "Risk found" }],
     });
     expect(refuted.stage).toBe("refuted");
     expect(refuted.plan).toEqual(base.plan);
@@ -211,9 +207,7 @@ describe("PKG-200-AC3: each stage preserves previous fields + producer identity"
       ...makeSnapshot(),
       stage: "refuted" as const,
       plan: { milestones: [{ id: "m1", description: "First" }] },
-      refutationFindings: [
-        { findingId: "f1", description: "Risk found" },
-      ],
+      refutationFindings: [{ findingId: "f1", description: "Risk found" }],
     };
     const decided = planningCycleV1Schema.parse({
       ...base,

@@ -1,16 +1,11 @@
-import { randomUUID } from "node:crypto";
-
 import { describe, expect, it } from "vitest";
 
-import type { ArtifactRecord } from "../application/artifacts-service.js";
 import { InMemoryArtifactsRepository } from "../application/in-memory-artifacts-repository.js";
 import {
   canonicalizeArtifactPayload,
   digestArtifactPayload,
 } from "../domain/artifact.js";
-import {
-  createArtifactsService,
-} from "../application/artifacts-service.js";
+import { createArtifactsService } from "../application/artifacts-service.js";
 
 function makeRepo() {
   return new InMemoryArtifactsRepository();
@@ -27,9 +22,7 @@ const INTENT_DIGEST = "a".repeat(64);
 describe("PKG-200-AC1: same canonical value produces same digest", () => {
   it("deterministic digest — same payload, same hex", () => {
     const payload = { goal: "test", priority: 1 };
-    expect(digestArtifactPayload(payload)).toBe(
-      digestArtifactPayload(payload),
-    );
+    expect(digestArtifactPayload(payload)).toBe(digestArtifactPayload(payload));
   });
 
   it("key order independence", () => {
@@ -67,8 +60,8 @@ describe("PKG-200-AC2: a used artifact CANNOT be mutated", () => {
 
   it("no update method exists on the service", () => {
     const svc = makeService();
-    expect((svc as any).updateArtifact).toBeUndefined();
-    expect((svc as any).deleteArtifact).toBeUndefined();
+    expect("updateArtifact" in svc).toBe(false);
+    expect("deleteArtifact" in svc).toBe(false);
   });
 
   it("in-memory repository does not expose mutation after insert", async () => {
@@ -247,10 +240,7 @@ describe("PKG-200-AC5: intent amend makes artifact stale", () => {
     const stale = await svc.isStale(created.id, "different-digest".repeat(4));
     expect(stale).toBe(true);
 
-    const notStale = await svc.isStale(
-      created.id,
-      INTENT_DIGEST,
-    );
+    const notStale = await svc.isStale(created.id, INTENT_DIGEST);
     expect(notStale).toBe(false);
   });
 

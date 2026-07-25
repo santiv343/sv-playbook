@@ -55,9 +55,7 @@ export function ArtifactView({ artifact }: ArtifactViewProps) {
 
       <section className="artifact-value">
         <h4>Value</h4>
-        <pre data-artifact-value>
-          {JSON.stringify(artifact.value, null, 2)}
-        </pre>
+        <pre data-artifact-value>{JSON.stringify(artifact.value, null, 2)}</pre>
       </section>
     </div>
   );
@@ -72,9 +70,7 @@ export function ArtifactListItem({ artifact }: { artifact: ArtifactSummary }) {
     >
       <span data-artifact-digest-short>{artifact.digest.slice(0, 12)}...</span>
       <span data-artifact-kind-label>{artifact.kind}</span>
-      <span data-artifact-producer-label>
-        by {artifact.producerPrincipal}
-      </span>
+      <span data-artifact-producer-label>by {artifact.producerPrincipal}</span>
       <span data-artifact-created-label>{artifact.createdAt}</span>
     </div>
   );

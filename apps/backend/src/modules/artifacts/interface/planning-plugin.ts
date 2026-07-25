@@ -45,9 +45,7 @@ export const planningPlugin: FastifyPluginAsync<PlanningPluginDeps> = async (
   app.get<{
     Params: { projectId: string; artifactId: string };
   }>("/api/plans/:projectId/artifacts/:artifactId", async (req, reply) => {
-    const artifact = await artifactsService.getArtifact(
-      req.params.artifactId,
-    );
+    const artifact = await artifactsService.getArtifact(req.params.artifactId);
     if (!artifact || artifact.projectId !== req.params.projectId) {
       return reply.status(404).send({
         type: "urn:sv-playbook:problem:artifact-not-found",

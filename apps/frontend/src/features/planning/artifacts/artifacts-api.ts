@@ -24,7 +24,7 @@ export interface ArtifactListResponse {
   readonly artifacts: readonly ArtifactSummary[];
 }
 
-export interface ArtifactDetailResponse extends ArtifactDetail {}
+export type ArtifactDetailResponse = ArtifactDetail;
 
 export async function fetchArtifacts(
   projectId: string,
@@ -40,9 +40,7 @@ export async function fetchArtifact(
   projectId: string,
   artifactId: string,
 ): Promise<ArtifactDetailResponse> {
-  const res = await fetch(
-    `/api/plans/${projectId}/artifacts/${artifactId}`,
-  );
+  const res = await fetch(`/api/plans/${projectId}/artifacts/${artifactId}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch artifact: ${res.status}`);
   }

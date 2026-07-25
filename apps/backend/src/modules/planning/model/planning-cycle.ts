@@ -34,9 +34,7 @@ export function validatePlanningCycleTransition(
   const errors: string[] = [];
 
   if (!isValidStageTransition(from, to)) {
-    errors.push(
-      `invalid transition: ${from} → ${to} is not allowed`,
-    );
+    errors.push(`invalid transition: ${from} → ${to} is not allowed`);
   }
 
   const contentErrors = validatePlanningCycleStageContent(cycle);
