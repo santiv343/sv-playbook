@@ -15,6 +15,7 @@ import {
 } from "./modules/authority/index.js";
 import type { ActiveSession } from "./modules/identity/domain/session.js";
 import type { IdentityService } from "./modules/identity/index.js";
+import type { JobEngine } from "./modules/jobs/index.js";
 import type {
   ProjectsService,
   ProjectWithIntent,
@@ -139,6 +140,27 @@ function notExercised(): never {
   throw new Error("not exercised by these tests");
 }
 
+// The worker loop polls the engine; the fake answers "no work" so the loop
+// idles for the lifetime of the test app.
+const FAKE_JOBS: JobEngine = {
+  createJob: () => {
+    throw new Error("not exercised by these tests");
+  },
+  getJob: async () => null,
+  getJobWithSteps: async () => null,
+  listJobs: async () => [],
+  listJobEvents: async () => [],
+  claimNextStep: async () => null,
+  executeClaimedStep: () => {
+    throw new Error("not exercised by these tests");
+  },
+  heartbeatStep: async () => false,
+  recoverExpiredLeases: async () => 0,
+  cancelJob: () => {
+    throw new Error("not exercised by these tests");
+  },
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -158,6 +180,7 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       identity: fakeIdentityService(),
       projects: fakeProjectsService(),
       authority: FAKE_AUTHORITY,
+      jobs: FAKE_JOBS,
       auth: AUTH,
     },
     ...overrides,
@@ -244,6 +267,9 @@ describe("PKG-029-AC5: no S0 route works without a human session except health",
     ["GET", "/api/projects/project-1"],
     ["GET", "/api/projects/project-1/intent"],
     ["POST", "/api/projects/project-1/intent/amendments"],
+    ["GET", "/api/jobs"],
+    ["GET", "/api/jobs/11111111-1111-4111-8111-111111111111"],
+    ["GET", "/api/jobs/11111111-1111-4111-8111-111111111111/events"],
     ["GET", "/api/events"],
     ["GET", "/api/config"],
     ["GET", "/api/operations"],

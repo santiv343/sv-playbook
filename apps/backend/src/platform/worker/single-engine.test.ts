@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 // the composition root. Any second engine, poll loop or placeholder fails
 // this gate.
 
-const BACKEND_SRC = fileURLToPath(new URL("..", import.meta.url));
+const BACKEND_SRC = fileURLToPath(new URL("../..", import.meta.url));
 
 function listSourceFiles(dir: string): string[] {
   const files: string[] = [];
@@ -66,8 +66,12 @@ describe("PKG-101-AC7: a single worker loop / engine exists", () => {
 
   it("no second poll loop over job state exists", () => {
     // The worker loop is the only file allowed to combine a poll timer with
-    // the engine. Any other file mentioning a job-polling interval fails.
+    // the job engine. The only other authorized poll in the backend is the
+    // PKG-022 SSE stream, which polls app_events (a different, older
+    // mechanism — not a job-state loop); any NEW file mentioning a polling
+    // interval fails this gate.
     expect(filesContaining("pollIntervalMs").sort()).toEqual([
+      "platform/events/event-stream-plugin.ts",
       "platform/worker/worker-loop.ts",
     ]);
   });

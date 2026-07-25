@@ -15,6 +15,7 @@ import {
   type AuthorityService,
 } from "./modules/authority/index.js";
 import type { IdentityService } from "./modules/identity/index.js";
+import type { JobEngine } from "./modules/jobs/index.js";
 import type { ProjectsService } from "./modules/projects/index.js";
 import type { Environment } from "./platform/config/environment.js";
 import type { InstanceConfig } from "./platform/config/instance.js";
@@ -96,6 +97,27 @@ function notExercised(): never {
   throw new Error("not exercised by these tests");
 }
 
+// The worker loop polls the engine; the fake answers "no work" so the loop
+// idles for the lifetime of the test app.
+const FAKE_JOBS: JobEngine = {
+  createJob: () => {
+    throw new Error("not exercised by these tests");
+  },
+  getJob: async () => null,
+  getJobWithSteps: async () => null,
+  listJobs: async () => [],
+  listJobEvents: async () => [],
+  claimNextStep: async () => null,
+  executeClaimedStep: () => {
+    throw new Error("not exercised by these tests");
+  },
+  heartbeatStep: async () => false,
+  recoverExpiredLeases: async () => 0,
+  cancelJob: () => {
+    throw new Error("not exercised by these tests");
+  },
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -113,6 +135,7 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       identity: fakeIdentityService(),
       projects: FAKE_PROJECTS,
       authority: FAKE_AUTHORITY,
+      jobs: FAKE_JOBS,
       auth: {
         bootstrapToken: ENVIRONMENT.bootstrapToken,
         allowedOrigins: ENVIRONMENT.allowedOrigins,
@@ -323,7 +346,7 @@ describe("static frontend serving", () => {
 });
 
 describe("graceful shutdown", () => {
-  it("closes HTTP, stops the worker placeholder and runs shutdown hooks", async () => {
+  it("closes HTTP, stops the worker loop and runs shutdown hooks", async () => {
     const stopped: string[] = [];
     const { app, shutdown } = await buildApp(
       deps({

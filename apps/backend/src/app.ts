@@ -19,6 +19,15 @@ import {
   type IdentityService,
 } from "./modules/identity/index.js";
 import {
+  createEffectRegistry,
+  createJobEngine,
+  createJobsPlugin,
+  createNoopEffect,
+  createPostgresJobsMutationRunner,
+  createPostgresJobsRepository,
+  type JobEngine,
+} from "./modules/jobs/index.js";
+import {
   createPostgresMutationRunner,
   createPostgresProjectsRepository,
   createProjectsPlugin,
@@ -34,12 +43,14 @@ import {
   type ReadinessProbes,
 } from "./platform/http/server.js";
 import type { Database } from "./platform/postgres/connection.js";
+import { createWorkerLoop } from "./platform/worker/worker-loop.js";
 
 // Composition root for the S0 slice (PKG-029): wires the integrated modules
-// (identity PKG-020, projects PKG-021, event stream PKG-022) onto the HTTP
-// platform (PKG-010). main.ts resolves the environment and the database;
-// tests inject fakes through the same deps. Only this file (and main.ts)
-// registers feature plugins on the production app.
+// (identity PKG-020, projects PKG-021, event stream PKG-022, jobs PKG-101)
+// onto the HTTP platform (PKG-010). main.ts resolves the environment and
+// the database; tests inject fakes through the same deps. Only this file
+// (and main.ts) registers feature plugins on the production app, and only
+// this file starts the single worker loop (PKG-101-AC7).
 
 // Auth wiring resolved from the environment by main.ts (contract §2: the
 // bootstrap token is an environment secret reference — never argv, never
@@ -62,6 +73,7 @@ export interface AppModules {
   // proposals). One module object so the plugin and future MCP wiring share
   // the SAME registry instance.
   readonly authority: AuthorityModule;
+  readonly jobs: JobEngine;
   readonly auth: AuthWiring;
 }
 
@@ -71,7 +83,9 @@ export interface AuthorityModule {
 }
 
 // The real module wiring: Postgres repositories and services built from the
-// integrated Database (no schema casts anywhere in the slice).
+// integrated Database (no schema casts anywhere in the slice). The job
+// engine registers exactly the effects this deployment supports — v1 ships
+// the deterministic system.noop-v1 demo effect (PKG-101).
 export function buildAppModules(
   database: Database,
   auth: AuthWiring,
@@ -98,7 +112,14 @@ export function buildAppModules(
     }),
     registry,
   };
-  return { database, identity, projects, authority, auth };
+  const effectRegistry = createEffectRegistry();
+  effectRegistry.register(createNoopEffect());
+  const jobs = createJobEngine({
+    repository: createPostgresJobsRepository(database),
+    runner: createPostgresJobsMutationRunner(database),
+    registry: effectRegistry,
+  });
+  return { database, identity, projects, authority, jobs, auth };
 }
 
 export interface AppDeps {
@@ -116,20 +137,6 @@ export interface BuiltApp {
 
 interface WorkerHandle {
   stop(): void;
-}
-
-// Placeholder for the single Postgres job worker loop (contract §12); the
-// real worker arrives with the job engine package. It owns no behavior; it
-// exists so graceful shutdown already closes "HTTP, worker, DB pool" as one
-// invariant shape.
-function startWorkerPlaceholder(): WorkerHandle {
-  const timer = setInterval(() => {}, 60_000);
-  timer.unref();
-  return {
-    stop: () => {
-      clearInterval(timer);
-    },
-  };
 }
 
 const DEFAULT_PROVISION_RETRY_MS = 2000;
@@ -236,6 +243,12 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       allowedOrigins: deps.modules.auth.allowedOrigins,
     }),
   );
+  await app.register(
+    createJobsPlugin({
+      engine: deps.modules.jobs,
+      authorizer: deps.modules.identity,
+    }),
+  );
   registerEventStreamRoutes(app, {
     db: deps.modules.database,
     authorizer: createEventStreamAuthorizer(deps.modules.identity),
@@ -246,14 +259,18 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
     deps.modules.auth,
     app.log,
   );
-  const worker = startWorkerPlaceholder();
+  // The single Postgres worker loop (contract §12). It starts with the app
+  // and stops inside the same graceful-shutdown invariant as HTTP and the
+  // DB pool.
+  const worker = createWorkerLoop({ engine: deps.modules.jobs });
+  worker.start();
 
   let closed = false;
   async function shutdown(): Promise<void> {
     if (closed) return;
     closed = true;
     provisioning.stop();
-    worker.stop();
+    await worker.stop();
     await app.close();
     for (const hook of deps.onShutdown) {
       await hook();

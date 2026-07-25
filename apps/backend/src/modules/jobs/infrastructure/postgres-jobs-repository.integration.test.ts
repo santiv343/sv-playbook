@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   createDatabase,
@@ -106,6 +106,23 @@ describe.runIf(FILE_URL)("jobs repository (integration)", () => {
     const dbName = new URL(FILE_URL!).pathname.slice(1);
     await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await admin.end();
+  });
+
+  // Per-test isolation: every test starts from empty jobs tables (the file
+  // shares one database, and a leftover claimable/expired step would leak
+  // into the next test's claim or sweep). TRUNCATE is test infrastructure
+  // resetting a throwaway database; the append-only triggers guard the
+  // application write path, which never truncates.
+  beforeEach(async () => {
+    const db = createDatabase(FILE_URL!);
+    try {
+      await sql`
+        TRUNCATE jobs, job_steps, job_attempts, job_events
+        RESTART IDENTITY CASCADE
+      `.execute(db);
+    } finally {
+      await destroyDatabase(db);
+    }
   });
 
   it("migration 040 enforces canonical statuses, unique effect keys and append-only audit", async () => {

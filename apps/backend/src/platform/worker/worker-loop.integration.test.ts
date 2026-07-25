@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { SYSTEM_NOOP_KIND } from "@sv-playbook/contracts/jobs";
@@ -8,20 +8,20 @@ import { SYSTEM_NOOP_KIND } from "@sv-playbook/contracts/jobs";
 import {
   createJobEngine,
   type JobEngine,
-} from "../modules/jobs/application/job-engine.js";
+} from "../../modules/jobs/application/job-engine.js";
 import {
   createEffectRegistry,
   type EffectDefinition,
-} from "../modules/jobs/application/effect-registry.js";
-import { createNoopEffect } from "../modules/jobs/application/noop-effect.js";
-import { createPostgresJobsMutationRunner } from "../modules/jobs/infrastructure/postgres-jobs-mutation-runner.js";
-import { createPostgresJobsRepository } from "../modules/jobs/infrastructure/postgres-jobs-repository.js";
+} from "../../modules/jobs/application/effect-registry.js";
+import { createNoopEffect } from "../../modules/jobs/application/noop-effect.js";
+import { createPostgresJobsMutationRunner } from "../../modules/jobs/infrastructure/postgres-jobs-mutation-runner.js";
+import { createPostgresJobsRepository } from "../../modules/jobs/infrastructure/postgres-jobs-repository.js";
 import {
   createDatabase,
   destroyDatabase,
   type Database,
-} from "../platform/postgres/connection.js";
-import { migrateToLatest } from "../platform/postgres/migrator.js";
+} from "../postgres/connection.js";
+import { migrateToLatest } from "../postgres/migrator.js";
 import { createWorkerLoop, DEFAULT_WORKER_TIMINGS } from "./worker-loop.js";
 
 // The single worker loop against real Postgres (PKG-101): two racing workers
@@ -94,6 +94,22 @@ describe.runIf(FILE_URL)(
       const dbName = new URL(FILE_URL!).pathname.slice(1);
       await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
       await admin.end();
+    });
+
+    // Per-test isolation: the file shares one database; attempt rows from a
+    // previous test would leak into the next test's counts. TRUNCATE is
+    // test infrastructure resetting a throwaway database; the append-only
+    // triggers guard the application write path, which never truncates.
+    beforeEach(async () => {
+      const db = createDatabase(FILE_URL!);
+      try {
+        await sql`
+          TRUNCATE jobs, job_steps, job_attempts, job_events
+          RESTART IDENTITY CASCADE
+        `.execute(db);
+      } finally {
+        await destroyDatabase(db);
+      }
     });
 
     it("declares one authored set of default timings", () => {
