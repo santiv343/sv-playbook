@@ -15,6 +15,7 @@ export interface EffectInvocation {
   readonly jobId: string;
   readonly stepId: string;
   readonly attempt: number;
+  readonly effectKey?: string;
 }
 
 export interface EffectRetry {

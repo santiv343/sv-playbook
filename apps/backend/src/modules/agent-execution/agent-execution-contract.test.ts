@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentExecutionPort } from "./agent-execution-port.js";
 import { FakeAgentExecutionPort } from "./fake-adapter.js";
-import type { RunSpec, AgentTurnReceipt } from "@sv-playbook/contracts/agent-execution";
+import type {
+  RunSpec,
+  AgentTurnReceipt,
+} from "@sv-playbook/contracts/agent-execution";
 
 // Shared contract suite — every AgentExecutionPort adapter must pass these
 // assertions. The fake adapter runs first (primary gate, always enabled);
@@ -17,7 +20,10 @@ const MIN_SPEC: RunSpec = {
   allowedCapabilities: [],
 };
 
-function contractTests(createPort: () => AgentExecutionPort, label: string): void {
+function contractTests(
+  createPort: () => AgentExecutionPort,
+  label: string,
+): void {
   describe(`${label} — AgentExecutionPort contract`, () => {
     // AC1: both adapters satisfy the shared port contract
     it(`${label}: PKG-103-AC1 satisfies the AgentExecutionPort interface`, () => {

@@ -461,7 +461,12 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
     effect: EffectDefinition,
     step: JobStepRecord,
     input: unknown,
-    invocation: { jobId: string; stepId: string; attempt: number },
+    invocation: {
+      jobId: string;
+      stepId: string;
+      attempt: number;
+      effectKey?: string;
+    },
   ): Promise<EffectResolution> {
     if (invocation.attempt > 1) {
       const probe = await effect.probe(step.effectKey, input);
@@ -808,6 +813,7 @@ export function createJobEngine(deps: JobEngineDeps): JobEngine {
         jobId: job.id,
         stepId: step.id,
         attempt: started.currentAttempt,
+        effectKey: started.effectKey,
       });
     } catch (error) {
       // prepare/probe/reconcile themselves failed: the safest honest state
