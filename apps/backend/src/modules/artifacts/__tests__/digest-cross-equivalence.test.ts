@@ -7,17 +7,9 @@ import { digestCanonicalPayload } from "../../authority/domain/canonical.js";
 // payload. Both use `json-canonicalize` (RFC 8785) + sha256 — the same
 // algorithm, not two algorithms that happen to look similar.
 
-const CONTRACTS_DIGEST_ERR =
-  "cross-equivalence: contracts not importable — this test must run where both packages are available";
-
 async function contractsDigest(payload: unknown): Promise<string> {
   const mod = await import("@sv-playbook/contracts/artifacts");
   return mod.digestArtifactValue(payload);
-}
-
-async function contractsCanonical(payload: unknown): Promise<string> {
-  const mod = await import("@sv-playbook/contracts/artifacts");
-  return mod.canonicalizeArtifactValue(payload);
 }
 
 describe("PKG-200-FIX2: cross-equivalence — contracts and backend digests match", () => {
