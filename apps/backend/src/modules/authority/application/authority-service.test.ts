@@ -22,7 +22,6 @@ import { createOperationRegistry } from "./operation-registry.js";
 // by their own integration tests.
 
 const NOW = new Date("2026-07-25T12:00:00.000Z");
-const LATER = new Date("2026-07-25T13:00:00.000Z");
 const PROJECT_ID = "33333333-3333-4333-8333-333333333333";
 const CONVERSATION_ID = "44444444-4444-4444-8444-444444444444";
 const HUMAN_SESSION_ID = "22222222-2222-4222-8222-222222222222";
@@ -429,9 +428,21 @@ describe("executeOperation — authority matrix (contract §4)", () => {
       // role mismatch
       agentFor(grant.id, "refuter"),
       // conversation mismatch
-      { ...agentFor(grant.id), conversationId: HUMAN_SESSION_ID },
+      {
+        kind: "agent",
+        role: "planner",
+        projectId: PROJECT_ID,
+        conversationId: HUMAN_SESSION_ID,
+        grantId: grant.id,
+      },
       // project mismatch
-      { ...agentFor(grant.id), projectId: HUMAN_SESSION_ID },
+      {
+        kind: "agent",
+        role: "planner",
+        projectId: HUMAN_SESSION_ID,
+        conversationId: CONVERSATION_ID,
+        grantId: grant.id,
+      },
     ];
     for (const principal of cases) {
       const result = await fixture.service.executeOperation({
