@@ -48,7 +48,9 @@ describe("loadEnvironment", () => {
   });
 
   it("requires the bootstrap token secret reference (PKG-029)", () => {
-    const { SVP_BOOTSTRAP_TOKEN: _omit, ...withoutToken } = BASE_ENV;
+    const withoutToken = Object.fromEntries(
+      Object.entries(BASE_ENV).filter(([key]) => key !== "SVP_BOOTSTRAP_TOKEN"),
+    );
     const result = loadEnvironment(withoutToken);
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -74,7 +76,9 @@ describe("loadEnvironment", () => {
       "http://localhost:18080",
       "http://localhost:5173",
     ]);
-    const { SVP_ALLOWED_ORIGINS: _omit, ...withoutOrigins } = BASE_ENV;
+    const withoutOrigins = Object.fromEntries(
+      Object.entries(BASE_ENV).filter(([key]) => key !== "SVP_ALLOWED_ORIGINS"),
+    );
     expect(loadEnvironment(withoutOrigins).ok).toBe(false);
   });
 

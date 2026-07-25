@@ -31,5 +31,4 @@ export interface ProjectsDatabaseSchema {
 
 export type ProjectsDatabase = Kysely<ProjectsDatabaseSchema>;
 export type ProjectsExecutor =
-  | Kysely<ProjectsDatabaseSchema>
-  | Transaction<ProjectsDatabaseSchema>;
+  Kysely<ProjectsDatabaseSchema> | Transaction<ProjectsDatabaseSchema>;

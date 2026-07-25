@@ -115,7 +115,10 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
     configResult: { ok: true, config: VALID_CONFIG },
     probes: {
       databaseReachable: async () => true,
-      migrationStatus: async () => ({ executed: ["0001_foundation"], pending: [] }),
+      migrationStatus: async () => ({
+        executed: ["0001_foundation"],
+        pending: [],
+      }),
     },
     onShutdown: [],
     modules: {

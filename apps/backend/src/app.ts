@@ -137,10 +137,7 @@ function startBootstrapProvisioning(
     } catch (error) {
       // Postgres down or migrations pending: readiness is already degraded;
       // retry until the store catches up.
-      log.warn(
-        { err: error },
-        "bootstrap provisioning deferred; retrying",
-      );
+      log.warn({ err: error }, "bootstrap provisioning deferred; retrying");
     }
     if (!stopped) {
       timer = setTimeout(() => void attempt(), retryMs);

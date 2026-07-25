@@ -140,7 +140,7 @@ describe.runIf(FILE_URL)(
 
     it("PKG-021-AC1: project + intent + event roll back together when the event fails", async () => {
       const repo = createPostgresProjectsRepository(db);
-            await expect(
+      await expect(
         withMutationAndEvent(
           db,
           {

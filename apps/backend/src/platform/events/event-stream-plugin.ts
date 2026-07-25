@@ -7,10 +7,7 @@ import type { Kysely } from "kysely";
 
 import { sendProblem } from "../http/problem.js";
 import type { HumanSessionAuthorizer } from "./authorizer.js";
-import {
-  listAppEventsAfter,
-  type AppEventsSchema,
-} from "./event-store.js";
+import { listAppEventsAfter, type AppEventsSchema } from "./event-store.js";
 
 export interface EventStreamRouteDeps<DB extends AppEventsSchema> {
   readonly db: Kysely<DB>;

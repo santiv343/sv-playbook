@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createDatabase,
   destroyDatabase,
-  type Database,
 } from "../../../platform/postgres/connection.js";
 import { migrateToLatest } from "../../../platform/postgres/migrator.js";
 import type { HumanSessionRecord } from "../domain/session.js";

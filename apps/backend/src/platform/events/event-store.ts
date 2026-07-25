@@ -27,9 +27,7 @@ export interface AppEventsSchema {
 }
 
 export type EventDatabase = Kysely<AppEventsSchema>;
-type EventExecutor<DB extends AppEventsSchema> =
-  | Kysely<DB>
-  | Transaction<DB>;
+type EventExecutor<DB extends AppEventsSchema> = Kysely<DB> | Transaction<DB>;
 
 export interface NewAppEvent {
   readonly eventType: string;
