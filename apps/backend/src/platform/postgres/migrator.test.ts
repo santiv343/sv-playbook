@@ -12,32 +12,42 @@ import {
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
+// Own database per test file: parallel vitest files must never share a
+// database they drop and recreate.
+const FILE_URL = TEST_DATABASE_URL
+  ? (() => {
+      const url = new URL(TEST_DATABASE_URL);
+      url.pathname = `${url.pathname}_migrator`;
+      return url.toString();
+    })()
+  : undefined;
+
 function adminUrl(serverUrl: string): string {
   const url = new URL(serverUrl);
   url.pathname = "/postgres";
   return url.toString();
 }
 
-describe.runIf(TEST_DATABASE_URL)("postgres migrator (integration)", () => {
+describe.runIf(FILE_URL)("postgres migrator (integration)", () => {
   beforeAll(async () => {
-    const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+    const admin = new pg.Client(adminUrl(FILE_URL!));
     await admin.connect();
-    const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
-    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    const dbName = new URL(FILE_URL!).pathname.slice(1);
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await admin.query(`CREATE DATABASE ${dbName}`);
     await admin.end();
   });
 
   afterAll(async () => {
-    const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+    const admin = new pg.Client(adminUrl(FILE_URL!));
     await admin.connect();
-    const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
+    const dbName = new URL(FILE_URL!).pathname.slice(1);
     await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await admin.end();
   });
 
   it("reports the foundation migration pending before migrate, executed after", async () => {
-    const db = createDatabase(TEST_DATABASE_URL!);
+    const db = createDatabase(FILE_URL!);
     try {
       const before = await getMigrationStatus(db);
       expect(before.pending).toContain("0001_foundation");
@@ -55,7 +65,7 @@ describe.runIf(TEST_DATABASE_URL)("postgres migrator (integration)", () => {
   });
 
   it("creates only migrator metadata tables, no application tables", async () => {
-    const db = createDatabase(TEST_DATABASE_URL!);
+    const db = createDatabase(FILE_URL!);
     try {
       await migrateToLatest(db);
       const result = await sql<{ table_name: string }>`
@@ -70,7 +80,7 @@ describe.runIf(TEST_DATABASE_URL)("postgres migrator (integration)", () => {
   });
 
   it("migrator resolves its migrations folder", () => {
-    const migrator = createMigrator(createDatabase(TEST_DATABASE_URL!));
+    const migrator = createMigrator(createDatabase(FILE_URL!));
     expect(migrator).toBeDefined();
     expect(migrationsPath()).toMatch(/migrations\/?$/);
   });

@@ -22,35 +22,45 @@ import {
 
 const TEST_DATABASE_URL = process.env.SVP_TEST_DATABASE_URL;
 
+// Own database per test file: parallel vitest files must never share a
+// database they drop and recreate.
+const FILE_URL = TEST_DATABASE_URL
+  ? (() => {
+      const url = new URL(TEST_DATABASE_URL);
+      url.pathname = `${url.pathname}_app`;
+      return url.toString();
+    })()
+  : undefined;
+
 function adminUrl(serverUrl: string): string {
   const url = new URL(serverUrl);
   url.pathname = "/postgres";
   return url.toString();
 }
 
-describe.runIf(TEST_DATABASE_URL)(
+describe.runIf(FILE_URL)(
   "readiness against real Postgres (integration)",
   () => {
     beforeAll(async () => {
-      const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+      const admin = new pg.Client(adminUrl(FILE_URL!));
       await admin.connect();
-      const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
+      const dbName = new URL(FILE_URL!).pathname.slice(1);
       await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
       await admin.query(`CREATE DATABASE ${dbName}`);
       await admin.end();
     });
 
     afterAll(async () => {
-      const admin = new pg.Client(adminUrl(TEST_DATABASE_URL!));
+      const admin = new pg.Client(adminUrl(FILE_URL!));
       await admin.connect();
-      const dbName = new URL(TEST_DATABASE_URL!).pathname.slice(1);
+      const dbName = new URL(FILE_URL!).pathname.slice(1);
       await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
       await admin.end();
     });
 
     it("is degraded before migrate and ready after migrate", async () => {
       const environment: Environment = Object.freeze({
-        databaseUrl: TEST_DATABASE_URL!,
+        databaseUrl: FILE_URL!,
         host: "127.0.0.1",
         port: 8080,
         configPath: "unused",
@@ -65,7 +75,7 @@ describe.runIf(TEST_DATABASE_URL)(
       );
       expect(configResult.ok).toBe(true);
 
-      const db = createDatabase(TEST_DATABASE_URL!);
+      const db = createDatabase(FILE_URL!);
       const { app, shutdown } = await buildApp({
         environment,
         configResult,
