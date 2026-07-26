@@ -13,12 +13,15 @@ import {
   createOperationRegistry,
   type AuthorityService,
 } from "./modules/authority/index.js";
+import type { ArtifactsService } from "./modules/artifacts/index.js";
 import type { ConversationsService } from "./modules/conversations/index.js";
 import type { HumanInterfaceService } from "./modules/human-interface/index.js";
 import type { ActiveSession } from "./modules/identity/domain/session.js";
 import type { IdentityService } from "./modules/identity/index.js";
 import type { JobEngine } from "./modules/jobs/index.js";
 import type { CapabilityService } from "./modules/mcp/index.js";
+import type { PlannerService } from "./modules/planning/planner/index.js";
+import type { TasksService } from "./modules/tasks/index.js";
 import type {
   ProjectsService,
   ProjectWithIntent,
@@ -188,6 +191,23 @@ const FAKE_HUMAN_INTERFACE: HumanInterfaceService = {
   sendHumanInterfaceTurn: notExercised,
 };
 
+// S2 (PKG-209) modules — not exercised by these composition tests.
+const FAKE_ARTIFACTS: ArtifactsService = {
+  createArtifact: notExercised,
+  getArtifact: notExercised,
+  listByProject: notExercised,
+  verifyLineage: notExercised,
+  isStale: notExercised,
+};
+const FAKE_PLANNER: PlannerService = {
+  requestPlanning: notExercised,
+  handlePlannerResult: notExercised,
+};
+const FAKE_TASKS: TasksService = {
+  materializeSprintAndTasks: notExercised,
+  getSprintBoard: notExercised,
+};
+
 function deps(overrides: Partial<AppDeps> = {}): AppDeps {
   return {
     environment: ENVIRONMENT,
@@ -211,6 +231,9 @@ function deps(overrides: Partial<AppDeps> = {}): AppDeps {
       conversations: FAKE_CONVERSATIONS,
       mcpCapabilities: FAKE_CAPABILITIES,
       humanInterface: FAKE_HUMAN_INTERFACE,
+      artifacts: FAKE_ARTIFACTS,
+      planner: FAKE_PLANNER,
+      tasks: FAKE_TASKS,
       auth: AUTH,
     },
     ...overrides,

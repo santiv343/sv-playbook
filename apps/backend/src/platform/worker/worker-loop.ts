@@ -1,4 +1,8 @@
-import type { JobEngine } from "../../modules/jobs/application/job-engine.js";
+import type {
+  ClaimedStep,
+  JobEngine,
+  StepExecutionOutcome,
+} from "../../modules/jobs/application/job-engine.js";
 
 // The single worker loop (PKG-101, contract §12/§21): the ONLY consumer of
 // the engine's system-only capabilities (AC7, gated by single-engine.test).
@@ -28,6 +32,19 @@ export interface WorkerLoopDeps {
   readonly engine: JobEngine;
   readonly timings?: WorkerTimings;
   readonly workerId?: string;
+  // S2 (PKG-209): a step-outcome observer, invoked after a claimed step
+  // finishes executing (any outcome). This is NOT a second engine/worker
+  // loop (PKG-101-AC7 stays satisfied — there is still exactly one
+  // claim/execute cycle); it is a read-only notification the SAME loop
+  // emits so composition-root code can react to job-kind-specific
+  // completion (e.g. turning a succeeded planning-turn job into a planned
+  // artifact) without a second poller. A throwing/rejecting observer never
+  // breaks the loop — it is degraded, logged-nowhere-here, and the next
+  // tick continues (PRINCIPLE-010: no dead ends).
+  readonly onStepOutcome?: (
+    claimed: ClaimedStep,
+    outcome: StepExecutionOutcome,
+  ) => Promise<void>;
 }
 
 export interface WorkerLoop {
@@ -62,10 +79,19 @@ export function createWorkerLoop(deps: WorkerLoopDeps): WorkerLoop {
     const claimed = await deps.engine.claimNextStep(workerId, timings.leaseMs);
     if (!claimed) return false;
     const stopHeartbeat = startHeartbeat(claimed.step.id);
+    let outcome: StepExecutionOutcome;
     try {
-      await deps.engine.executeClaimedStep(workerId, claimed);
+      outcome = await deps.engine.executeClaimedStep(workerId, claimed);
     } finally {
       stopHeartbeat();
+    }
+    if (deps.onStepOutcome) {
+      try {
+        await deps.onStepOutcome(claimed, outcome);
+      } catch {
+        // Degraded: the step itself already committed/failed correctly;
+        // a failing observer must never roll that back or crash the loop.
+      }
     }
     return true;
   }

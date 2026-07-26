@@ -290,7 +290,7 @@ export function createDecisionHandlers(
 
       // Out of scope: no second planner loop here. This records the amend
       // decision only; the frontend uses `canRetriggerPlanning` to call
-      // planning.requestPlanning (PKG-201) again.
+      // planning.request-planning (PKG-201) again.
       const artifact = await artifacts.createArtifact({
         kind: "planning-cycle-v1",
         schemaVersion: "1",

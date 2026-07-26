@@ -24,3 +24,7 @@ export {
   type TasksTable,
 } from "./infrastructure/tasks-database.js";
 export { createPostgresTasksRepository } from "./infrastructure/postgres-tasks-repository.js";
+export {
+  createTasksPlugin,
+  type TasksPluginDeps,
+} from "./interface/tasks-plugin.js";

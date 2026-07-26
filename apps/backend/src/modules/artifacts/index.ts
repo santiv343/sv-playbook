@@ -18,3 +18,7 @@ export {
   type ArtifactsTable,
 } from "./infrastructure/artifacts-database.js";
 export { createPostgresArtifactsRepository } from "./infrastructure/postgres-artifacts-repository.js";
+export {
+  planningPlugin,
+  type PlanningPluginDeps,
+} from "./interface/planning-plugin.js";

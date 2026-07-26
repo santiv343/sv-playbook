@@ -63,6 +63,13 @@ export interface TasksRepository {
     exec: TasksExecutorHandle,
     bundle: MaterializationBundle,
   ): Promise<void>;
+  // S2 read (PKG-209): the board reads the most recently materialized
+  // sprint for a project, with its tasks and their dependency edges. No
+  // write path here — this is the SprintBoard's data source, read-only per
+  // PKG-203's own scope note (no reorder/drag in v1).
+  findLatestSprintForProject(
+    projectId: string,
+  ): Promise<MaterializationBundle | null>;
 }
 
 export interface MutationAndEvent {
@@ -98,6 +105,8 @@ export interface TasksService {
     emit: (event: MutationAndEvent) => Promise<void>,
     input: MaterializeSprintAndTasksInput,
   ): Promise<MaterializeSprintAndTasksResult>;
+  // S2 read (PKG-209): board data for a project's latest materialized sprint.
+  getSprintBoard(projectId: string): Promise<MaterializationBundle | null>;
 }
 
 export interface TasksServiceDeps {
@@ -217,6 +226,10 @@ export function createTasksService(deps: TasksServiceDeps): TasksService {
         taskIds: tasks.map((t) => t.id),
         bundle,
       };
+    },
+
+    async getSprintBoard(projectId) {
+      return repository.findLatestSprintForProject(projectId);
     },
   };
 }

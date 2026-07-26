@@ -109,6 +109,12 @@ function createFakeTasksRepository(): TasksRepository & {
       this.insertCalls += 1;
       byDecidedArtifact.set(bundle.sprint.decidedArtifactId, bundle);
     },
+    async findLatestSprintForProject(projectId) {
+      for (const bundle of byDecidedArtifact.values()) {
+        if (bundle.sprint.projectId === projectId) return bundle;
+      }
+      return null;
+    },
   };
 }
 

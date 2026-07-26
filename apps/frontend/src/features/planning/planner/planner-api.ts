@@ -21,7 +21,7 @@ export interface PlannerJobStatus {
 export async function requestPlanning(
   input: RequestPlanningInput,
 ): Promise<RequestPlanningResponse> {
-  const res = await fetch("/api/operations/planning.requestPlanning", {
+  const res = await fetch("/api/operations/planning.request-planning", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),

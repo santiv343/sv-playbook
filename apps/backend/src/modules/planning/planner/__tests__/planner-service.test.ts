@@ -813,7 +813,7 @@ describe("createRequestPlanningDefinition", () => {
   const def = createRequestPlanningDefinition();
 
   it("has the correct operation id", () => {
-    expect(def.id).toBe("planning.requestPlanning");
+    expect(def.id).toBe("planning.request-planning");
   });
 
   it("is delegable (contract §4)", () => {

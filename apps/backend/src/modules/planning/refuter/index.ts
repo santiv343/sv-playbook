@@ -14,3 +14,9 @@ export {
   createRefuterOperationDefinition,
   REFUTER_OPERATION_IDS,
 } from "./application/refuter-operation-definition.js";
+export {
+  createStartRefutationDefinition,
+  createStartRefutationHandler,
+  START_REFUTATION_OPERATION_ID,
+  type StartRefutationHandlerDeps,
+} from "./application/start-refutation.js";

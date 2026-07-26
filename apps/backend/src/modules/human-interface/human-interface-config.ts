@@ -17,9 +17,14 @@ export const HUMAN_INTERFACE_ROLE_CONTRACT =
 6. Keep responses concise and focused on what the human needs to decide.` as const;
 
 // The delegable operation IDs the human-interface role can exercise through
-// its grants. These are the read/explanation operations from contract §4.
+// its grants. These are the read/explanation operations from contract §4,
+// plus (S2, PKG-209) triggering the planner and the independent refuter —
+// both delegable per contract §13; only the human decision on the resulting
+// plan (accept/reject/amend-plan-v1) stays human-required.
 export const HUMAN_INTERFACE_DELEGABLE_OPERATIONS: readonly string[] = [
   "projects.list",
   "projects.resume",
   "projects.intent.get",
+  "planning.request-planning",
+  "planning.refuter.start-refutation-v1",
 ];

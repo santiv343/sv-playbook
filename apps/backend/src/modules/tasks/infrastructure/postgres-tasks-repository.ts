@@ -65,32 +65,36 @@ function rowToSprint(row: {
   };
 }
 
-function rowToTask(row: {
-  id: string;
-  sprint_id: string;
-  proposal_task_id: string;
-  title: string;
-  objective: string;
-  requirements: unknown;
-  acceptance: string;
-  write_scope: unknown;
-  position: number;
-  status: string;
-  version: number;
-  project_id: string;
-  intent_version: number;
-  intent_digest: string;
-  decided_artifact_id: string;
-  created_at: Date;
-}): MaterializedTaskRecord {
+function rowToTask(
+  row: {
+    id: string;
+    sprint_id: string;
+    proposal_task_id: string;
+    title: string;
+    objective: string;
+    requirements: unknown;
+    acceptance: string;
+    write_scope: unknown;
+    position: number;
+    status: string;
+    version: number;
+    project_id: string;
+    intent_version: number;
+    intent_digest: string;
+    decided_artifact_id: string;
+    created_at: Date;
+  },
+  dependsOnProposalTaskIds: readonly string[] = [],
+): MaterializedTaskRecord {
   return {
     id: row.id,
     sprintId: row.sprint_id,
     proposalTaskId: row.proposal_task_id,
     // Dependency edges live in task_dependencies; findByDecidedArtifact only
     // needs to prove idempotency (same sprint/task ids), not reconstruct the
-    // graph, so this is intentionally empty on read.
-    dependsOnProposalTaskIds: [],
+    // graph, so this is intentionally empty on read there. The board read
+    // (findLatestSprintForProject) DOES reconstruct it (below).
+    dependsOnProposalTaskIds,
     title: row.title,
     objective: row.objective,
     requirements: (row.requirements as string[]) ?? [],
@@ -127,7 +131,7 @@ export function createPostgresTasksRepository(
         .execute();
       return {
         sprint: rowToSprint(sprintRowFound),
-        tasks: taskRows.map(rowToTask),
+        tasks: taskRows.map((row) => rowToTask(row)),
       };
     },
 
@@ -175,6 +179,43 @@ export function createPostgresTasksRepository(
           .values(dependencyRows)
           .execute();
       }
+    },
+
+    async findLatestSprintForProject(projectId) {
+      const sprintRowFound = await db
+        .selectFrom("sprints")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .orderBy("created_at", "desc")
+        .executeTakeFirst();
+      if (!sprintRowFound) return null;
+      const taskRows = await db
+        .selectFrom("tasks")
+        .selectAll()
+        .where("sprint_id", "=", sprintRowFound.id)
+        .orderBy("position", "asc")
+        .execute();
+      const dependencyRows = await db
+        .selectFrom("task_dependencies")
+        .selectAll()
+        .where("sprint_id", "=", sprintRowFound.id)
+        .execute();
+      const proposalIdByTaskId = new Map(
+        taskRows.map((t) => [t.id, t.proposal_task_id]),
+      );
+      const dependsOnByTaskId = new Map<string, string[]>();
+      for (const dep of dependencyRows) {
+        const list = dependsOnByTaskId.get(dep.task_id) ?? [];
+        const proposalId = proposalIdByTaskId.get(dep.depends_on_task_id);
+        if (proposalId) list.push(proposalId);
+        dependsOnByTaskId.set(dep.task_id, list);
+      }
+      return {
+        sprint: rowToSprint(sprintRowFound),
+        tasks: taskRows.map((row) =>
+          rowToTask(row, dependsOnByTaskId.get(row.id) ?? []),
+        ),
+      };
     },
   };
 }

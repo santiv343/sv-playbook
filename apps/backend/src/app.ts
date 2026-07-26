@@ -5,6 +5,12 @@ import {
   OpenCodeAgentExecutionPort,
 } from "./modules/agent-execution/index.js";
 import {
+  createArtifactsService,
+  createPostgresArtifactsRepository,
+  planningPlugin,
+  type ArtifactsService,
+} from "./modules/artifacts/index.js";
+import {
   createAuthorityPlugin,
   createAuthorityService,
   createInitialOperationDefinitions,
@@ -13,6 +19,7 @@ import {
   createPostgresAuthorityRunner,
   createProjectOperationHandlers,
   type AuthorityService,
+  type OperationHandlers,
   type OperationRegistry,
 } from "./modules/authority/index.js";
 import {
@@ -48,12 +55,37 @@ import {
 } from "./modules/mcp/index.js";
 import type { CapabilityService } from "./modules/mcp/index.js";
 import {
+  createDecisionHandlers,
+  createDecisionOperationDefinitions,
+  createDecisionPlugin,
+} from "./modules/planning/decision/index.js";
+import {
+  createPlannerService,
+  createRequestPlanningDefinition,
+  createRequestPlanningHandler,
+  type PlannerService,
+} from "./modules/planning/planner/index.js";
+import {
+  createRefuterOperationDefinition,
+  createRequestRefutationHandler,
+  createStartRefutationDefinition,
+  createStartRefutationHandler,
+  REFUTER_OPERATION_IDS,
+  START_REFUTATION_OPERATION_ID,
+} from "./modules/planning/refuter/index.js";
+import {
   createPostgresMutationRunner,
   createPostgresProjectsRepository,
   createProjectsPlugin,
   createProjectsService,
   type ProjectsService,
 } from "./modules/projects/index.js";
+import {
+  createPostgresTasksRepository,
+  createTasksPlugin,
+  createTasksService,
+  type TasksService,
+} from "./modules/tasks/index.js";
 import type { Environment } from "./platform/config/environment.js";
 import type { InstanceConfigResult } from "./platform/config/instance.js";
 import type { HumanSessionAuthorizer as EventStreamAuthorizer } from "./platform/events/authorizer.js";
@@ -103,6 +135,13 @@ export interface AppModules {
   readonly mcpCapabilities: CapabilityService;
   // PKG-109: human-interface orchestrator.
   readonly humanInterface: HumanInterfaceService;
+  // S2 (PKG-209): artifacts (PKG-200), planner (PKG-201), tasks/sprints
+  // (PKG-203). The refuter (PKG-202) and decision (PKG-203) modules are
+  // wired directly into the authority handlers/registry below — they have
+  // no independent service object other modules need to hold.
+  readonly artifacts: ArtifactsService;
+  readonly planner: PlannerService;
+  readonly tasks: TasksService;
   readonly auth: AuthWiring;
 }
 
@@ -130,27 +169,44 @@ export function buildAppModules(
     repository: projectsRepository,
     runner: createPostgresMutationRunner(database),
   });
-  const registry = createOperationRegistry(createInitialOperationDefinitions());
-  const authorityService = createAuthorityService({
-    repository: createPostgresAuthorityRepository(database),
-    runner: createPostgresAuthorityRunner(database),
-    registry,
-    handlers: createProjectOperationHandlers({
-      repository: projectsRepository,
-    }),
+
+  // S2 (PKG-209): artifacts (PKG-200) and tasks (PKG-203) services, built
+  // directly from the integrated Database — no schema casts, same
+  // convention as every other module here.
+  const artifacts = createArtifactsService({
+    repository: createPostgresArtifactsRepository(
+      database as unknown as Parameters<
+        typeof createPostgresArtifactsRepository
+      >[0],
+    ),
   });
-  const authority: AuthorityModule = {
-    service: authorityService,
-    registry,
+  const tasks = createTasksService({
+    repository: createPostgresTasksRepository(
+      database as unknown as Parameters<
+        typeof createPostgresTasksRepository
+      >[0],
+    ),
+  });
+
+  const intentProvider = async (projectId: string) => {
+    const intent = await projectsRepository.findActiveIntent(projectId);
+    return intent
+      ? {
+          version: intent.version,
+          digest: intent.digest,
+          payload: intent.payload,
+        }
+      : null;
+  };
+  const projectNameProvider = async (projectId: string) => {
+    const project = await projectsRepository.findProject(projectId);
+    return project?.name ?? null;
   };
 
-  const conversationsRepo = createPostgresConversationsRepository(database);
-  const conversations = createConversationsService({
-    repository: conversationsRepo,
-    runner: createConversationsPostgresMutationRunner(database),
-  });
-
-  // Effect registry: Register all effects the deployment supports.
+  // Job engine + effect registry moved ahead of planner/refuter wiring: both
+  // need a real JobEngine reference at construction time (no forwarding box
+  // needed here, unlike authorityService below, since nothing upstream of
+  // the job engine needs to call back INTO planner/refuter).
   const effectRegistry = createEffectRegistry();
   effectRegistry.register(createNoopEffect());
   // PKG-103: agent-turn-v1 effect wired to the real OpenCode adapter.
@@ -173,6 +229,93 @@ export function buildAppModules(
   const signingKey = new TextEncoder().encode(auth.mcpSigningKey);
   const mcpCapabilities = createCapabilityService(signingKey);
 
+  // The authority service does not exist yet at this point (its handlers
+  // map is built from handlers that in turn need to call INTO it — e.g. the
+  // refuter-turn trigger mints a delegation grant). A forwarding box closes
+  // the cycle: every handler below only calls these methods at REQUEST
+  // time, long after `authorityService` is assigned below.
+  const authorityBox: { current?: AuthorityService } = {};
+  const authorityForward: AuthorityService = new Proxy({} as AuthorityService, {
+    get(_target, prop) {
+      return (authorityBox.current as unknown as Record<string, unknown>)[
+        prop as string
+      ];
+    },
+  });
+
+  const planner = createPlannerService({
+    jobs,
+    artifacts,
+    authority: authorityForward,
+    projectNameProvider,
+    intentProvider,
+  });
+
+  const registry = createOperationRegistry([
+    ...createInitialOperationDefinitions(),
+    createRequestPlanningDefinition(),
+    createRefuterOperationDefinition(),
+    createStartRefutationDefinition(),
+    ...createDecisionOperationDefinitions(),
+  ]);
+
+  const handlers: OperationHandlers = new Map([
+    ...createProjectOperationHandlers({ repository: projectsRepository }),
+    ["planning.request-planning", createRequestPlanningHandler(planner)],
+    [
+      REFUTER_OPERATION_IDS.requestRefutation,
+      createRequestRefutationHandler({ artifactsService: artifacts }),
+    ],
+    [
+      START_REFUTATION_OPERATION_ID,
+      createStartRefutationHandler({
+        artifacts,
+        authority: authorityForward,
+        jobs,
+        capabilityService: mcpCapabilities,
+        intentProvider,
+      }),
+    ],
+    ...createDecisionHandlers({
+      projectsRepository: {
+        findActiveIntent: (projectId) =>
+          intentProvider(projectId).then((intent) =>
+            intent ? { version: intent.version, digest: intent.digest } : null,
+          ),
+      },
+      artifactsServiceForExec: (exec) =>
+        createArtifactsService({
+          repository: createPostgresArtifactsRepository(
+            exec as Parameters<typeof createPostgresArtifactsRepository>[0],
+          ),
+        }),
+      tasksServiceForExec: (exec) =>
+        createTasksService({
+          repository: createPostgresTasksRepository(
+            exec as Parameters<typeof createPostgresTasksRepository>[0],
+          ),
+        }),
+    }),
+  ]);
+
+  const authorityService = createAuthorityService({
+    repository: createPostgresAuthorityRepository(database),
+    runner: createPostgresAuthorityRunner(database),
+    registry,
+    handlers,
+  });
+  authorityBox.current = authorityService;
+  const authority: AuthorityModule = {
+    service: authorityService,
+    registry,
+  };
+
+  const conversationsRepo = createPostgresConversationsRepository(database);
+  const conversations = createConversationsService({
+    repository: conversationsRepo,
+    runner: createConversationsPostgresMutationRunner(database),
+  });
+
   const humanInterface = createHumanInterfaceService({
     conversations,
     jobs,
@@ -190,6 +333,9 @@ export function buildAppModules(
     conversations,
     mcpCapabilities,
     humanInterface,
+    artifacts,
+    planner,
+    tasks,
     auth,
   };
 }
@@ -329,6 +475,24 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       allowedOrigins: deps.modules.auth.allowedOrigins,
     }),
   );
+  // S2 (PKG-209): planning read routes (PKG-200), human decision routes
+  // (PKG-203), sprint/task board read route (PKG-203).
+  await app.register(planningPlugin, {
+    artifactsService: deps.modules.artifacts,
+  });
+  await app.register(
+    createDecisionPlugin({
+      authority: deps.modules.authority.service,
+      authorizer: deps.modules.identity,
+      allowedOrigins: deps.modules.auth.allowedOrigins,
+    }),
+  );
+  await app.register(
+    createTasksPlugin({
+      service: deps.modules.tasks,
+      authorizer: deps.modules.identity,
+    }),
+  );
   // PKG-104: MCP Streamable HTTP at /mcp (contract §11).
   await app.register(
     createMcpPlugin({
@@ -349,8 +513,20 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   );
   // The single Postgres worker loop (contract §12). It starts with the app
   // and stops inside the same graceful-shutdown invariant as HTTP and the
-  // DB pool.
-  const worker = createWorkerLoop({ engine: deps.modules.jobs });
+  // DB pool. S2 (PKG-209): a step-outcome observer turns a succeeded
+  // planning-turn job into the `planned` artifact — system-only, idempotent
+  // (planner-service's own listByProject check), so a restart replaying the
+  // SAME job never duplicates it (AC5). This is the ONLY consumer of
+  // `handlePlannerResult`; PKG-201's receipt flagged this exact wiring as
+  // PKG-209's job.
+  const worker = createWorkerLoop({
+    engine: deps.modules.jobs,
+    onStepOutcome: async (claimed, outcome) => {
+      if (outcome.outcome !== "succeeded") return;
+      if (claimed.job.kind !== "planning-turn") return;
+      await deps.modules.planner.handlePlannerResult(claimed.job.id);
+    },
+  });
   worker.start();
 
   let closed = false;

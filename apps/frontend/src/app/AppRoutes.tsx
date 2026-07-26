@@ -19,6 +19,7 @@ import { HumanProposalDetailPage } from "../features/human-proposals/HumanPropos
 import { HumanProposalsPage } from "../features/human-proposals/HumanProposalsPage.js";
 import { JobDetailPage } from "../features/jobs/JobDetailPage.js";
 import { JobsPage } from "../features/jobs/JobsPage.js";
+import { PlanBoardPage } from "../features/planning/PlanBoardPage.js";
 import { ProjectDetailPage } from "../features/projects/ProjectDetailPage.js";
 import { ProjectsPage } from "../features/projects/ProjectsPage.js";
 
@@ -106,10 +107,22 @@ function ProjectDetailRoute() {
     <>
       <p>
         <Link to={`/projects/${projectId}/conversations`}>Conversations</Link>
+        {" | "}
+        <Link to={`/projects/${projectId}/plan`}>Plan &amp; board</Link>
       </p>
       <ProjectDetailPage projectId={projectId} />
     </>
   );
+}
+
+// S2 (PKG-203/PKG-209): the plan -> findings -> proposal -> board leg of the
+// conversation -> plan -> findings -> proposal -> board navigation chain.
+function PlanBoardRoute() {
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) {
+    return <Navigate to="/projects" replace />;
+  }
+  return <PlanBoardPage projectId={projectId} />;
 }
 
 // PKG-102: conversation list for a project.
@@ -139,10 +152,15 @@ function ConversationThreadRoute() {
     return <Navigate to="/projects" replace />;
   }
   return (
-    <ConversationThreadPage
-      projectId={projectId}
-      conversationId={conversationId}
-    />
+    <>
+      <p>
+        <Link to={`/projects/${projectId}/plan`}>Plan &amp; board</Link>
+      </p>
+      <ConversationThreadPage
+        projectId={projectId}
+        conversationId={conversationId}
+      />
+    </>
   );
 }
 
@@ -192,6 +210,14 @@ export function AppRoutes() {
         element={
           <RequireSession>
             <ConversationThreadRoute />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/projects/:projectId/plan"
+        element={
+          <RequireSession>
+            <PlanBoardRoute />
           </RequireSession>
         }
       />

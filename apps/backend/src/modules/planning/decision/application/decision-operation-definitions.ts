@@ -63,7 +63,7 @@ export function createDecisionOperationDefinitions(): OperationDefinition[] {
       summary:
         "Records an amend decision on the plan bundle. Creates NO " +
         "sprint/tasks; the frontend uses the result to re-trigger " +
-        "planning.requestPlanning (out of scope: no second planner loop).",
+        "planning.request-planning (out of scope: no second planner loop).",
       authorityClass: "human-required",
       scopes: ["planning:decision"],
       executionMode: "sync",

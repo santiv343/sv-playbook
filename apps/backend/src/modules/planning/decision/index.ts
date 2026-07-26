@@ -10,3 +10,7 @@ export {
   type DecisionRepositoryPort,
 } from "./application/decision-handlers.js";
 export { createDecisionOperationDefinitions } from "./application/decision-operation-definitions.js";
+export {
+  createDecisionPlugin,
+  type DecisionPluginDeps,
+} from "./interface/decision-plugin.js";

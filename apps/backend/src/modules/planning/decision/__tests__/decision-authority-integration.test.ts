@@ -119,6 +119,12 @@ function buildHarness(): {
       tasksRepo.insertCalls += 1;
       materializedByDecided.set(bundle.sprint.decidedArtifactId, bundle);
     },
+    async findLatestSprintForProject(projectId) {
+      for (const bundle of materializedByDecided.values()) {
+        if (bundle.sprint.projectId === projectId) return bundle;
+      }
+      return null;
+    },
   };
 
   const handlers = createDecisionHandlers({

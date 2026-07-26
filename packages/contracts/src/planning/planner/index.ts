@@ -23,13 +23,13 @@ export const PLANNER_DELEGABLE_OPERATIONS: readonly string[] = [
   "projects.list",
   "projects.resume",
   "projects.intent.get",
-  "planning.requestPlanning",
+  "planning.request-planning",
 ];
 
 // Operation IDs for planning operations
 
 export const PLANNING_OPERATION_IDS = {
-  requestPlanning: "planning.requestPlanning",
+  requestPlanning: "planning.request-planning",
 } as const;
 
 // Request planning input: the agent calls this with the project and intent.

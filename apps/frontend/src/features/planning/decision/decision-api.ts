@@ -30,3 +30,47 @@ export interface PlanBundle {
 }
 
 export type PlanDecisionOutcome = "accept" | "reject" | "amend";
+
+// S2 (PKG-209): sends the human's decision to the decision plugin's direct
+// HTTP route (`/api/plans/:projectId/decisions/:outcome`). A human principal
+// executing a human-required operation runs it immediately — no separate
+// proposal-confirm step (contract §4; that detour exists only for an AGENT
+// reaching a human-required operation).
+export interface DecideInput {
+  readonly refutedArtifactId: string;
+  readonly expectedVersion: number;
+  readonly expectedDigest: string;
+  readonly reason: string;
+}
+
+export type DecideResult =
+  | { readonly ok: true; readonly output: unknown }
+  | { readonly ok: false; readonly reason: string };
+
+export async function decidePlan(
+  projectId: string,
+  outcome: PlanDecisionOutcome,
+  input: DecideInput,
+): Promise<DecideResult> {
+  const body: Record<string, unknown> = {
+    refutedArtifactId: input.refutedArtifactId,
+    expectedVersion: input.expectedVersion,
+    expectedDigest: input.expectedDigest,
+  };
+  if (outcome === "reject") body.reason = input.reason;
+  if (outcome === "amend") body.amendmentReason = input.reason;
+
+  const res = await fetch(`/api/plans/${projectId}/decisions/${outcome}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    const output = (await res.json()) as { output: unknown };
+    return { ok: true, output: output.output };
+  }
+  const problem = (await res.json().catch(() => ({}))) as {
+    reason?: string;
+  };
+  return { ok: false, reason: problem.reason ?? `http-${res.status}` };
+}

@@ -16,6 +16,11 @@ import type {
   IntentVersionsTable,
   ProjectsTable,
 } from "../../modules/projects/infrastructure/projects-database.js";
+import type {
+  SprintsTable,
+  TaskDependenciesTable,
+  TasksTable,
+} from "../../modules/tasks/infrastructure/tasks-database.js";
 import type { AppEventsTable } from "../events/event-store.js";
 
 // The integrated application schema (contract §6 budget). Each table shape
@@ -34,6 +39,9 @@ export interface DatabaseSchema extends JobsDatabaseSchema {
   conversations: ConversationsTable;
   conversation_messages: ConversationMessagesTable;
   artifacts: ArtifactsTable;
+  sprints: SprintsTable;
+  tasks: TasksTable;
+  task_dependencies: TaskDependenciesTable;
 }
 
 export type Database = Kysely<DatabaseSchema>;
