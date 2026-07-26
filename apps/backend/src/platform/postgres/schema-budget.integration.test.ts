@@ -86,6 +86,7 @@ describe.runIf(FILE_URL)("schema budget (integration)", () => {
       expect(application).toEqual([
         "app_events",
         "artifacts",
+        "candidates",
         "conversation_messages",
         "conversations",
         "delegation_grants",
