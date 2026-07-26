@@ -11,6 +11,7 @@
     "./authority": "./src/authority/index.ts",
     "./conversations": "./src/conversations/index.ts",
     "./planning": "./src/planning/index.ts",
+    "./planning/decision": "./src/planning/decision/index.ts",
     "./planning/planner": "./src/planning/planner/index.ts",
     "./planning/refuter": "./src/planning/refuter/index.ts",
     "./events": "./src/events/index.ts",
@@ -18,7 +19,8 @@
     "./jobs": "./src/jobs/index.ts",
     "./mcp": "./src/mcp/index.ts",
     "./operations": "./src/operations/index.ts",
-    "./projects": "./src/projects/index.ts"
+    "./projects": "./src/projects/index.ts",
+    "./tasks": "./src/tasks/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",
