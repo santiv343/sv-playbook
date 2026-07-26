@@ -6,10 +6,10 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-26 (RELEVO — post wave 12 integrada, wave 13 lista)
+## Estado al 2026-07-26 (RELEVO — post wave 13 integrada, wave 14 lista)
 
 **Último HEAD de `target-v2/integration`:** ver `git log --oneline -1` (post
-wave 12). **19/30 packages integrados.** S1 y S2 cerrados. PKG-301 `ready`.
+wave 13). **20/30 packages integrados.** S1 y S2 cerrados. PKG-302 `ready`.
 Ver STATUS.md para el dato vivo.
 
 ### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
@@ -229,9 +229,9 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 - ~~Wave 6: PKG-103 + PKG-104~~ (INTEGRADA). ~~Wave 7: PKG-109 S1 gate~~ (INTEGRADA, S1 CERRADO).
   ~~Wave 8: PKG-200~~ (INTEGRADA). ~~Wave 9: PKG-201 + PKG-202~~ (INTEGRADA).
   ~~Wave 10: PKG-203~~ (INTEGRADA). ~~Wave 11: PKG-209 S2 gate~~ (INTEGRADA, S2 CERRADO).
-  ~~Wave 12: PKG-300 + PKG-304~~ (INTEGRADA).
-- **Wave 13: PKG-301** (blocker: PKG-300 ✓) — LISTA PARA DESPACHAR.
-  Wave 14: PKG-302. Wave 15: PKG-303.
+  ~~Wave 12: PKG-300 + PKG-304~~ (INTEGRADA). ~~Wave 13: PKG-301~~ (INTEGRADA).
+- **Wave 14: PKG-302** (blocker: PKG-301 ✓) — LISTA PARA DESPACHAR.
+  Wave 15: PKG-303.
   Wave 16: PKG-309 (S3 HITL gate — complexity gate + dogfood;
   NO continuar si falla el gate de complejidad).
 - Wave 17: PKG-400, 401, 402, 403, 405 (paralelo). Wave 18: PKG-404.
@@ -287,12 +287,22 @@ Integración wave 11: sin rebase. Verify verde con PG real: 460/460 backend, 166
 
 Integración wave 12: PKG-304 mergeado primero (sin rebase); PKG-300 rebaseado sobre integration (conflicto esperado en `contracts/package.json`, resuelto por unión alfabética de subpaths `./delivery`, `./delivery/workspaces`, `./delivery/implementer`). Verify verde con PG real en ambos: backend 504/504 (incluye las 44 tests de delivery), frontend 191/191, contracts 184/184. 19/30 packages integrados. PKG-301 `ready`.
 
-### En curso (post wave 12)
+| PKG-301 | `580bb5b` | Candidate inmutable + VerificationPort. APPROVED CON OBSERVACIONES ronda 1. Diseño notable: el commit de git y el subprocess de verify corren ANTES de cualquier escritura en DB, así la tabla `candidates` es puramente append-only (trigger real `BEFORE UPDATE OR DELETE RAISE EXCEPTION`, mismo mecanismo que `artifacts` de PKG-200) y el INSERT + transición CAS de la task ocurren en UNA sola transacción — sin estado "pending-verify" de dos fases. Reusa `decideRetryOrBlock` y `write-scope-checker`/`git-write-set` de PKG-300 sin reimplementar (PRINCIPLE-011). **Residual aceptado, no bloqueante** (mismo patrón que la Deviation 2 de PKG-300): si el proceso crashea entre el commit de git y el insert en DB, queda un commit huérfano en el worktree y la task se queda atascada en `running` — no viola inmutabilidad ni atomicidad (nada se observa a medias), requiere un sweep de reconciliación genérico, no mecanismo por-paquete. Único gap real encontrado: el receipt no mencionaba este escenario explícitamente (nota de completitud, no de corrección — agregada acá en el handoff en vez de otra ronda de dispatch).
 
-- **Wave 13 = PKG-301 (candidate/verify, blocker: PKG-300 ✓)** — LISTA PARA
-  DESPACHAR. Ver `PKG-301-candidate-verify.md`.
-- Después wave 14: PKG-302 (independent review, blocker: PKG-301).
-- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203/PKG-209/PKG-300.
+Integración wave 13: sin rebase. Verify verde con PG real: backend 519/519, frontend 191/191, contracts 184/184. 20/30 packages integrados. PKG-302 `ready`.
+
+### En curso (post wave 13)
+
+- **Wave 14 = PKG-302 (independent review, blocker: PKG-301 ✓)** — LISTA
+  PARA DESPACHAR. Ver `PKG-302-independent-review.md`.
+- Después wave 15: PKG-303 (integration/completion, blocker: PKG-302).
+- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203/PKG-209/PKG-300/PKG-301.
+- **Recordatorio acumulado para PKG-309**: no wiring en vivo de
+  `startTaskDelivery` sin compensación de job huérfano (PKG-300); el mismo
+  tipo de gap (crash entre efecto externo y escritura DB) ahora también
+  existe en la creación de candidates (PKG-301) — ambos apuntan a la MISMA
+  necesidad genérica de un sweep de reconciliación, no a dos mecanismos
+  separados.
 - **Recordatorio para PKG-309** (no antes): la condición de PKG-300 sobre
   `startTaskDelivery` arriba — no wiring en vivo sin compensación de job
   huérfano.
