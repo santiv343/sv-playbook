@@ -8,9 +8,47 @@ reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
 ## Estado al 2026-07-25 (RELEVO — post wave 9 integrada, wave 10 sin despachar)
 
-**Último HEAD de `target-v2/integration`:** `ab78364` (chore: PKG-201
-integrated; PKG-203 ready). **19/30 packages integrados.** S1 cerrado.
+**Último HEAD de `target-v2/integration`:** `bf4e43d` (chore: handoff post
+wave 9). **19/30 packages integrados.** S1 cerrado.
 Ver STATUS.md para el dato vivo.
+
+### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
+
+1. Leer `STATUS.md` + `plan-manifest.json` para el grafo vivo.
+2. Confirmar Docker Desktop corriendo (`docker desktop start` si no). Postgres
+   para tests: container dedicado por paquete (`postgres:16-alpine`,
+   `POSTGRES_PASSWORD=svp`, `POSTGRES_USER=svp`, `POSTGRES_DB=svp_test`, puerto
+   libre), destruir al terminar (`docker rm -f`). `SVP_TEST_DATABASE_URL`
+   apuntando a ese container.
+3. Confirmar `opencode` en PATH (~/.opencode/bin/opencode v1.18.5).
+4. Worktrees: `.worktrees/target-v2/integration` (rama
+   `target-v2/integration`) es el punto de trabajo. Los worktrees de packages
+   integrados (pkg-000 a pkg-202) quedaron en disco — no estorban; borrar al
+   cierre.
+5. Para cada wave: crear worktree → marcar `active` en STATUS (commit en
+   integration) → dispatch implementador (svp-implementer, worktree propio,
+   brief autocontenido con la lectura obligatoria + ACs + write scope + seams
+   autorizados) → review independiente (svp-reviewer, read-only, agente
+   DISTINTO) → changes-requested vuelve al MISMO implementador (resume) →
+   re-review (mismo reviewer) → rebase onto integration, verify verde con PG
+   real ANTES del merge --ff-only → merge → actualizar STATUS (integrated +
+   result SHA post-rebase, marcar `ready` a los descendientes desbloqueados) →
+   commit → `generate-plan.mjs --check` verde → actualizar este handoff.
+6. Slices gates (PKG-029 S0, PKG-109 S1, PKG-209 S2, PKG-309 S3, PKG-409 S4)
+   son integration packages (dueños de composition roots, route tables
+   globales, schema budget, E2E). Los feature packages EXPORTAN factories; NO
+   tocan composition roots. Sólo el integration package del slice las registra.
+7. Seams que SIEMPRE conflictúan en rebases paralelos (resolver por UNIÓN,
+   nunca elegir un lado): `packages/contracts/package.json` (subpath exports,
+   orden alfabético), `packages/contracts/src/index.ts` (re-exports),
+   `apps/backend/src/app.ts` + `app.test.ts` + `app.composition.test.ts`,
+   `apps/frontend/src/app/AppRoutes.tsx`, `connection.ts` (DatabaseSchema),
+   `schema-budget.integration.test.ts`, tests de cleanup TRUNCATE.
+8. `npm run verify` corre formateo + lint + typecheck + test + build. Tests con
+   `SVP_TEST_DATABASE_URL` apuntando a PG real.
+9. No modificar `STATUS.md` fuera del integrador. No modificar composition
+   roots fuera del integration package. No forzar, no inventar evidencia, no
+   ensanchar scope. Stop condition con evidencia = resultado correcto.
 
 ### Wave 6 — INTEGRADA (PKG-103 + PKG-104, paralelo)
 
@@ -116,7 +154,7 @@ Ver STATUS.md para el dato vivo.
   Ver `PKG-203-plan-decision-tasks.md`. **OJO D94**: semántica scheduler/
   tasks (contrato §15/§17) — `position` autoritativa, selección por orden
   total, un delivery activo. Worktree por crear: `.worktrees/target-v2/pkg-203`,
-  rama `target-v2/pkg-203-plan-tasks`, base `ab78364`. Single-package wave.
+  rama `target-v2/pkg-203-plan-tasks`, base `bf4e43d`. Single-package wave.
 
 ### Lecciones de integración (waves 2 y 5)
 
@@ -139,17 +177,24 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 
 ### Cola de waves restante
 
-- Wave 6: PKG-103 + PKG-104 (paralelo) — lista, arriba.
-- Wave 7: PKG-109 (S1 gate HITL-ish: blockers 100–104; integration package
-  del slice: composition roots, wiring del worker/effects/plugins MCP).
-- Wave 8: PKG-200. Wave 9: PKG-201 + PKG-202. Wave 10: PKG-203.
-- Wave 11: PKG-209 (S2 gate). Wave 12: PKG-300 + PKG-304. Wave 13: PKG-301.
-- Wave 14: PKG-302. Wave 15: PKG-303. Wave 16: PKG-309 (S3 HITL gate —
-  complexity gate + dogfood; NO continuar si falla el gate de complejidad).
+- ~~Wave 6: PKG-103 + PKG-104~~ (INTEGRADA). ~~Wave 7: PKG-109 S1 gate~~ (INTEGRADA, S1 CERRADO).
+  ~~Wave 8: PKG-200~~ (INTEGRADA). ~~Wave 9: PKG-201 + PKG-202~~ (INTEGRADA).
+- Wave 10: PKG-203 (plan decision/tasks) — **LISTA, arriba**.
+- Wave 11: PKG-209 (S2 gate, blockers 200–203). Wave 12: PKG-300 + PKG-304.
+  Wave 13: PKG-301. Wave 14: PKG-302. Wave 15: PKG-303.
+  Wave 16: PKG-309 (S3 HITL gate — complexity gate + dogfood;
+  NO continuar si falla el gate de complejidad).
 - Wave 17: PKG-400, 401, 402, 403, 405 (paralelo). Wave 18: PKG-404.
-- Wave 19: PKG-409 (S4 final HITL).
-- D94 (semántica scheduler/tasks) es OBLIGATORIA desde PKG-203/300: leer
-  §10 del prompt orquestador original o el contrato §15/§17.
+  Wave 19: PKG-409 (S4 final HITL).
+- **D94** (semántica scheduler/tasks): OBLIGATORIO desde PKG-203 — contrato
+  §15/§17. `position` autoritativa, selección por orden total, un delivery
+  activo. Task statuses: `planned | ready | paused | running | review |
+  integrating | integrated | completed | blocked | cancelled | abandoned`.
+  Sprint status: `proposed | active | awaiting-acceptance | accepted |
+  changes-requested | cancelled`.
+- PKG-209 (S2 gate) es el integration package del slice S2: composition roots,
+  route tables S2, schema budget acumulado (13 → ¿14? con las 3 tablas de
+  PKG-203), E2E del slice. Bloqueadores: 200, 201, 202, 203.
 
 ### Pendientes humanos conocidos
 
@@ -172,13 +217,18 @@ Integración wave 5: conflictos por unión resueltos en contracts package.json/i
 
 Integración wave 6: rebases limpios; seam compartido sólo `contracts/package.json` (git auto-mergeó las dos subpaths distintas, unión alfabética sin pérdida). Sin tablas nuevas en la wave → sin tocar connection.ts/schema-budget/migrator. Verify verde con PG real en ambos SHAs rebasados.
 
-### En curso / siguiente (post wave 5)
+| PKG-109 | `340f245` | S1 gate — composition roots, human-interface role/context compiler/sendHumanInterfaceTurn, live-OpenCode E2E, schema budget 12 tablas. CHANGES-REQUESTED (contextDigest adapter bug cross-domain + sin live E2E). Fix: adapter store spec.contextDigest; live fixture spawn binario real; AC1/AC5 integración live. Aprobado ronda 2. **S1 cerrado.** |
+| PKG-200 | `8f2f362` | Artifacts table (migration 060, budget 13) + planning-cycle-v1. CHANGES-REQUESTED (AC4 stage no DB CHECK, PRINCIPLE-011 digest divergente, sin RED evidence). Fix: amend migration CHECK + json-canonicalize unificado + RED. Aprobado ronda 2. |
+| PKG-201 | `b23839c` | Planner. CHANGES-REQUESTED (receipt missing, PRINCIPLE-011 dup role contract, AC3 no-duplicate sin mecanismo real ni PG test, sin RED). Fix: receipt + import de contracts + idempotencia service-level + PG integration test RED→GREEN. Aprobado ronda 2. |
+| PKG-202 | `4ab4094` | Refuter. APPROVED ronda 1. Follow-ups a PKG-209: identity guard hardening, PG integration, severity dedup. |
 
-- **Wave 6 = PKG-103 (opencode execution, blockers 101+102 ✓) + PKG-104
-  (mcp capabilities, blockers 100+101 ✓) en paralelo.** Worktrees por crear.
-  PKG-104 debe recoger el follow-up de PKG-101: `EffectInvocation` debería
-  incluir `effectKey`/`stepSeq` para idempotency hacia el exterior.
-- Wave 7 = PKG-109 (S1 gate, blockers 100-104). Wave 8 = PKG-200.
+Integración waves 7-9: conflictos por unión resueltos en contracts/package.json (subpaths ./planning/planner + ./planning/refuter; GIT_EDITOR=true para evitar nano interactivo). Verify verde con PG real en los 3 SHAs rebasados. 19/30 packages integrados. S1 cerrado.
+
+### En curso (post wave 9)
+
+- **Wave 10 = PKG-203 (plan decision/tasks)** — LISTA PARA DESPACHAR, arriba.
+- Después wave 11: PKG-209 (S2 gate, blockers 200–203). Wave 12: PKG-300+304.
+- **D94 scheduler/tasks** OBLIGATORIO desde aquí: contrato §15/§17.
 
 ## Estado anterior (post wave 4 — S0 COMPLETO)
 
