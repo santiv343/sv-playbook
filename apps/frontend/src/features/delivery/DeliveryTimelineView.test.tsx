@@ -61,7 +61,7 @@ function createDeliveryTimelineFixture(
       integrationStartedAt: now,
       integrationCompletedAt: now,
       integrationReceipt: { ff: true, newHead: "d".repeat(40) },
-      integrationState: "completed",
+      integrationOutcome: "integrated",
     },
     completion: {
       taskCompletionReceiptId: "550e8400-e29b-41d4-a716-446655440015",
@@ -538,7 +538,7 @@ describe("PKG-304: scenario - review rejected", () => {
 });
 
 describe("PKG-304: scenario - target-moved (integration outcome)", () => {
-  it("renders target-moved outcome with integration state", () => {
+  it("renders target-moved outcome distinctly with alert and warning treatment", () => {
     const timeline = createDeliveryTimelineFixture({
       taskStatus: "integrating",
       integration: {
@@ -559,13 +559,17 @@ describe("PKG-304: scenario - target-moved (integration outcome)", () => {
       new Date(),
     );
     const html = renderToStaticMarkup(<DeliveryTimelineView view={view} />);
-    // target-moved is a real canonical integration outcome that requires re-verify/re-review
-    expect(html).toContain("Integrating");
+    // target-moved must render distinctly from success: alert role, outcome marker, and no green checkmark
+    expect(html).toContain('data-outcome="target-moved"');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Target moved — re-verify and re-review required");
+    expect(html).not.toContain("✓ Integrado"); // must NOT render as success
+    expect(html).toContain('data-stage-status="warning"');
   });
 });
 
 describe("PKG-304: scenario - ambiguous integration (requires reconciliation)", () => {
-  it("renders ambiguous outcome as critical state", () => {
+  it("renders ambiguous outcome as critical state with reconciliation requirement", () => {
     const timeline = createDeliveryTimelineFixture({
       taskStatus: "integrating",
       integration: {
@@ -586,8 +590,12 @@ describe("PKG-304: scenario - ambiguous integration (requires reconciliation)", 
       new Date(),
     );
     const html = renderToStaticMarkup(<DeliveryTimelineView view={view} />);
-    // ambiguous outcome must never render as success/green; requires reconciliation
-    expect(html).toContain("Integrating");
+    // ambiguous outcome MUST NEVER render as success/green checkmark — must show critical alert
+    expect(html).toContain('data-outcome="ambiguous"');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Ambiguous — requires human reconciliation");
+    expect(html).not.toContain("✓ Integrado"); // must NOT render as success even though job status is "succeeded"
+    expect(html).toContain('data-stage-status="critical"');
   });
 });
 

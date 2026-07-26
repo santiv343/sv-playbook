@@ -211,16 +211,26 @@ function DeliveryTimelineReady({ view }: { view: DeliveryViewModelReady }) {
             data-stage-status={
               view.review.verdict !== "approved"
                 ? "unavailable"
-                : view.integration.status === "in-progress"
-                  ? "in-progress"
-                  : view.integration.status === "completed"
-                    ? "completed"
-                    : view.integration.status === "failed"
+                : view.integration.outcome === "ambiguous"
+                  ? "critical"
+                  : view.integration.outcome === "target-moved"
+                    ? "warning"
+                    : view.integration.outcome === "rejected"
                       ? "failed"
-                      : "unavailable"
+                      : view.integration.outcome === "integrated" ||
+                          view.integration.outcome === "already-integrated"
+                        ? "completed"
+                        : view.integration.status === "in-progress"
+                          ? "in-progress"
+                          : view.integration.status === "failed"
+                            ? "failed"
+                            : "unavailable"
             }
+            data-integration-outcome={view.integration.outcome ?? undefined}
             data-integration-state={
-              view.integration.status === "completed" ? "integrado" : "pending"
+              view.integration.outcome === "integrated"
+                ? "integrado"
+                : "pending"
             }
             role="listitem"
           >
@@ -229,16 +239,47 @@ function DeliveryTimelineReady({ view }: { view: DeliveryViewModelReady }) {
               <p data-stage-content="unavailable" role="alert">
                 — Awaiting approval
               </p>
+            ) : view.integration.outcome === "ambiguous" ? (
+              <p
+                data-stage-content="critical"
+                data-outcome="ambiguous"
+                role="alert"
+              >
+                ⚠ Ambiguous — requires human reconciliation
+              </p>
+            ) : view.integration.outcome === "target-moved" ? (
+              <p
+                data-stage-content="warning"
+                data-outcome="target-moved"
+                role="alert"
+              >
+                ⚠ Target moved — re-verify and re-review required
+              </p>
+            ) : view.integration.outcome === "rejected" ? (
+              <p
+                data-stage-content="failed"
+                data-outcome="rejected"
+                role="alert"
+              >
+                ✗ Integration rejected
+              </p>
+            ) : view.integration.outcome === "already-integrated" ? (
+              <p
+                data-stage-content="completed"
+                data-outcome="already-integrated"
+              >
+                ✓ Already integrated (idempotent)
+              </p>
+            ) : view.integration.outcome === "integrated" ? (
+              <p data-stage-content="completed" data-state="integrado">
+                ✓ Integrado (code in target)
+              </p>
             ) : view.integration.status === "not-started" ? (
               <p data-stage-content="unavailable" role="alert">
                 — Not started
               </p>
             ) : view.integration.status === "in-progress" ? (
               <p data-stage-content="in-progress">⏳ Integrating…</p>
-            ) : view.integration.status === "completed" ? (
-              <p data-stage-content="completed" data-state="integrado">
-                ✓ Integrado (code in target)
-              </p>
             ) : view.integration.status === "failed" ? (
               <p data-stage-content="failed">✗ Integration failed</p>
             ) : null}

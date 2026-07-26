@@ -1,4 +1,5 @@
 import type { GetDeliveryTimelineResult } from "./delivery-api.js";
+import type { IntegrationOutcome } from "@sv-playbook/contracts/delivery";
 
 // PKG-304: View model for delivery timeline
 // Derives human-readable states and signals from the delivery pipeline.
@@ -57,13 +58,7 @@ export interface ReviewStateInfo {
 
 export interface IntegrationStateInfo {
   readonly status: "not-started" | "in-progress" | "completed" | "failed"; // job execution status
-  readonly outcome:
-    | "integrated"
-    | "already-integrated"
-    | "target-moved"
-    | "rejected"
-    | "ambiguous"
-    | null; // canonical outcome (contract §7)
+  readonly outcome: IntegrationOutcome | null; // canonical outcome (contract §7)
   readonly hasReceipt: boolean;
   readonly receipt: unknown;
 }
