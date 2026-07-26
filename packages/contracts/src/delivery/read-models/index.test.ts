@@ -58,7 +58,7 @@ describe("delivery read-model contracts", () => {
         integrationStartedAt: new Date().toISOString(),
         integrationCompletedAt: new Date().toISOString(),
         integrationReceipt: { ff: true, newHead: "d".repeat(40) },
-        integrationState: "completed",
+        integrationOutcome: "integrated",
       },
       completion: {
         taskCompletionReceiptId: "550e8400-e29b-41d4-a716-446655440015",
@@ -103,7 +103,7 @@ describe("delivery read-model contracts", () => {
         integrationStartedAt: null,
         integrationCompletedAt: null,
         integrationReceipt: null,
-        integrationState: null,
+        integrationOutcome: null,
       },
       completion: {
         taskCompletionReceiptId: null,

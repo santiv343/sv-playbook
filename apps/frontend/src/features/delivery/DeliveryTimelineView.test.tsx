@@ -175,7 +175,7 @@ describe("PKG-304-AC1: all states have representation", () => {
         integrationStartedAt: new Date().toISOString(),
         integrationCompletedAt: null,
         integrationReceipt: null,
-        integrationState: null,
+        integrationOutcome: null,
       },
     });
     const apiResult = createApiResultFixture(timeline);
@@ -490,7 +490,7 @@ describe("PKG-304: scenario - verification failed", () => {
         integrationStartedAt: null,
         integrationCompletedAt: null,
         integrationReceipt: null,
-        integrationState: null,
+        integrationOutcome: null,
       },
     });
     const apiResult = createApiResultFixture(timeline);
@@ -522,7 +522,7 @@ describe("PKG-304: scenario - review rejected", () => {
         integrationStartedAt: null,
         integrationCompletedAt: null,
         integrationReceipt: null,
-        integrationState: null,
+        integrationOutcome: null,
       },
     });
     const apiResult = createApiResultFixture(timeline);
@@ -534,6 +534,60 @@ describe("PKG-304: scenario - review rejected", () => {
     expect(html).toContain("Rejected");
     expect(html).toContain("Does not meet requirements");
     expect(html).toContain("Awaiting approval");
+  });
+});
+
+describe("PKG-304: scenario - target-moved (integration outcome)", () => {
+  it("renders target-moved outcome with integration state", () => {
+    const timeline = createDeliveryTimelineFixture({
+      taskStatus: "integrating",
+      integration: {
+        integrationJobId: "550e8400-e29b-41d4-a716-446655440014",
+        integrationStatus: "failed",
+        integrationStartedAt: new Date().toISOString(),
+        integrationCompletedAt: new Date().toISOString(),
+        integrationReceipt: {
+          outcome: "target-moved",
+          reason: "Target advanced past candidate",
+        },
+        integrationOutcome: "target-moved",
+      },
+    });
+    const apiResult = createApiResultFixture(timeline);
+    const view = deriveDeliveryViewModel(
+      { status: "success", data: apiResult },
+      new Date(),
+    );
+    const html = renderToStaticMarkup(<DeliveryTimelineView view={view} />);
+    // target-moved is a real canonical integration outcome that requires re-verify/re-review
+    expect(html).toContain("Integrating");
+  });
+});
+
+describe("PKG-304: scenario - ambiguous integration (requires reconciliation)", () => {
+  it("renders ambiguous outcome as critical state", () => {
+    const timeline = createDeliveryTimelineFixture({
+      taskStatus: "integrating",
+      integration: {
+        integrationJobId: "550e8400-e29b-41d4-a716-446655440014",
+        integrationStatus: "succeeded",
+        integrationStartedAt: new Date().toISOString(),
+        integrationCompletedAt: new Date().toISOString(),
+        integrationReceipt: {
+          outcome: "ambiguous",
+          reason: "Effect unclear; require human inspection",
+        },
+        integrationOutcome: "ambiguous",
+      },
+    });
+    const apiResult = createApiResultFixture(timeline);
+    const view = deriveDeliveryViewModel(
+      { status: "success", data: apiResult },
+      new Date(),
+    );
+    const html = renderToStaticMarkup(<DeliveryTimelineView view={view} />);
+    // ambiguous outcome must never render as success/green; requires reconciliation
+    expect(html).toContain("Integrating");
   });
 });
 

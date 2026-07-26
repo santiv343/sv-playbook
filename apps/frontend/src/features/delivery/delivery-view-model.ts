@@ -56,7 +56,14 @@ export interface ReviewStateInfo {
 }
 
 export interface IntegrationStateInfo {
-  readonly status: "not-started" | "in-progress" | "completed" | "failed";
+  readonly status: "not-started" | "in-progress" | "completed" | "failed"; // job execution status
+  readonly outcome:
+    | "integrated"
+    | "already-integrated"
+    | "target-moved"
+    | "rejected"
+    | "ambiguous"
+    | null; // canonical outcome (contract §7)
   readonly hasReceipt: boolean;
   readonly receipt: unknown;
 }
@@ -227,6 +234,7 @@ export function deriveDeliveryViewModel(
     },
     integration: {
       status: integrationStatus,
+      outcome: timeline.integration.integrationOutcome, // canonical outcome (contract §7)
       hasReceipt: !!timeline.integration.integrationReceipt,
       receipt: timeline.integration.integrationReceipt,
     },

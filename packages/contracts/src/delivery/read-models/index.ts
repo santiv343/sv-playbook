@@ -6,8 +6,23 @@ import { jobStatusSchema } from "../../jobs/index.js";
 // Represents the full pipeline: task → job/attempt → workspace → implementer progress
 // → candidate → verify → review → integration → completion
 //
-// No new status enums here (AC5: reuse existing).
+// Reuse existing enums (AC5: single source). Defines canonical integration outcome enum
+// (contract §7 line 280) for representing fast-forward-only integration results.
 // Read-model views layer the delivery lifecycle onto existing job/task/candidate state.
+
+// --- Integration outcome (canonical, contract §7) ---
+// Represents the result of fast-forward-only candidate integration.
+// PRINCIPLE-011: single source for every fact.
+
+export const INTEGRATION_OUTCOMES = [
+  "integrated", // code successfully merged to target
+  "already-integrated", // candidate is ancestor of target; idempotent
+  "target-moved", // target advanced past candidate; candidate/verify/review needed
+  "rejected", // integration rejected; candidate/verify/review needed
+  "ambiguous", // effect is ambiguous; human reconciliation required
+] as const;
+export type IntegrationOutcome = (typeof INTEGRATION_OUTCOMES)[number];
+export const integrationOutcomeSchema = z.enum(INTEGRATION_OUTCOMES);
 
 // --- Workspace view ---
 
@@ -70,17 +85,15 @@ export const reviewViewSchema = z.object({
 });
 export type ReviewView = z.infer<typeof reviewViewSchema>;
 
-// --- Integration view (candidate integration job) ---
+// --- Integration view (candidate integration job + outcome) ---
 
 export const integrationViewSchema = z.object({
   integrationJobId: z.uuid().nullable(), // null if not started
-  integrationStatus: jobStatusSchema.nullable(),
+  integrationStatus: jobStatusSchema.nullable(), // job execution status
   integrationStartedAt: z.iso.datetime().nullable(),
   integrationCompletedAt: z.iso.datetime().nullable(),
   integrationReceipt: z.unknown().nullable(), // proof of successful FF-only commit
-  integrationState: z
-    .enum(["pending", "in-progress", "completed", "failed"])
-    .nullable(),
+  integrationOutcome: integrationOutcomeSchema.nullable(), // canonical outcome (contract §7)
 });
 export type IntegrationView = z.infer<typeof integrationViewSchema>;
 
