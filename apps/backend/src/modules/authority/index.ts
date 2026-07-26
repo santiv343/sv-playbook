@@ -45,6 +45,7 @@ export type {
   DelegationGrantsTable,
   HumanProposalsTable,
 } from "./infrastructure/authority-database.js";
+export type { OperationExecutorContext } from "./application/authority-service.js";
 export { createPostgresAuthorityRepository } from "./infrastructure/postgres-authority-repository.js";
 export { createPostgresAuthorityRunner } from "./infrastructure/postgres-authority-runner.js";
 export {
