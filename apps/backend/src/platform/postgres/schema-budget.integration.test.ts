@@ -100,6 +100,7 @@ describe.runIf(FILE_URL)("schema budget (integration)", () => {
         "sprints",
         "task_dependencies",
         "tasks",
+        "workspaces",
       ]);
     } finally {
       await destroyDatabase(db);

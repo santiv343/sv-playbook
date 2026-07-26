@@ -11,6 +11,8 @@
     "./authority": "./src/authority/index.ts",
     "./conversations": "./src/conversations/index.ts",
     "./delivery": "./src/delivery/index.ts",
+    "./delivery/workspaces": "./src/delivery/workspaces/index.ts",
+    "./delivery/implementer": "./src/delivery/implementer/index.ts",
     "./planning": "./src/planning/index.ts",
     "./planning/decision": "./src/planning/decision/index.ts",
     "./planning/planner": "./src/planning/planner/index.ts",
