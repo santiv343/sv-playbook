@@ -6,10 +6,10 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (RELEVO — post wave 9 integrada, wave 10 sin despachar)
+## Estado al 2026-07-26 (RELEVO — post wave 10 integrada, wave 11 lista)
 
-**Último HEAD de `target-v2/integration`:** `bf4e43d` (chore: handoff post
-wave 9). **19/30 packages integrados.** S1 cerrado.
+**Último HEAD de `target-v2/integration`:** ver `git log --oneline -1` (post
+wave 10). **20/30 packages integrados.** S1 cerrado. PKG-209 (S2 gate) `ready`.
 Ver STATUS.md para el dato vivo.
 
 ### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
@@ -147,14 +147,40 @@ Ver STATUS.md para el dato vivo.
   (alfabética), rebase --continue con `GIT_EDITOR=true` (nano no interactivo
   en este entorno). Verify verde con PG en ambos. AC3 de PKG-201 corrió con PG.
 
-### Wave 10 — LISTA PARA DESPACHAR
+### Wave 10 — INTEGRADA (PKG-203)
 
-- **PKG-203** (plan-decision/tasks, blockers 201+202 ✓): human decide
-  accept/reject/amend el bundle; materialización idempotente de sprint/tasks.
-  Ver `PKG-203-plan-decision-tasks.md`. **OJO D94**: semántica scheduler/
-  tasks (contrato §15/§17) — `position` autoritativa, selección por orden
-  total, un delivery activo. Worktree por crear: `.worktrees/target-v2/pkg-203`,
-  rama `target-v2/pkg-203-plan-tasks`, base `bf4e43d`. Single-package wave.
+- **PKG-203** `b818fbe`: 3 HumanProposal (`accept/reject/amend-plan-v1`),
+  tablas `sprints`/`tasks`/`task_dependencies` (migration `070`, manifest
+  §6 #14-16), `materializeSprintAndTasks` idempotente en `decided_artifact_id`
+  (check-then-insert; unique constraint respalda incluso ante escritura
+  cruda). `accept-plan-v1` crea el artifact `decided` y materializa en la
+  MISMA transacción de confirmación (mismo patrón que
+  `project-operation-handlers.ts`, verificado línea a línea por el reviewer).
+  AC4 (ciclos) es Kahn topológico real, no un shortcut. **Review
+  independiente: APPROVED ronda 1**, sin CHANGES-REQUESTED. Un Minor no
+  bloqueante para PKG-209: `materializeSprintAndTasks` no maneja
+  explícitamente una unique-violation por llamada concurrente (todavía no
+  existe un caller concurrente real — PKG-203 no está montado en HTTP).
+  Verify verde con PG real: backend 450/451 (el único fallo es el snapshot
+  de `schema-budget.integration.test.ts`, actualización explícitamente
+  asignada al integration package del slice por `PACKAGE-GUIDE.md`, no una
+  regresión — confirmado leyendo la cláusula), frontend 166/166, contracts
+  181/181. Rebase no fue necesario (integration no se había movido). Residuo
+  documentado en el receipt: gap de datos `observableAcceptance` en PKG-201
+  (no en scope de PKG-203) y sugerencia de extender
+  `OperationExecutionOutcome` con variante `invalid-input` para PKG-209.
+
+### Wave 11 — LISTA PARA DESPACHAR
+
+- **PKG-209** (S2 gate, blockers 200+201+202+203 ✓ todos integrados): compone
+  composition roots, route tables S2, schema budget acumulado (13 → 16 con
+  las 3 tablas de PKG-203 — actualizar el snapshot hand-maintained de
+  `schema-budget.integration.test.ts`), E2E del slice. Ver
+  `PKG-209-s2-acceptance.md`. Debe además decidir si adopta la variante
+  `invalid-input` sugerida por PKG-203 al mapear `DependencyGraphError` a
+  HTTP. Worktree por crear: `.worktrees/target-v2/pkg-209`, rama
+  `target-v2/pkg-209-s2-gate`, base = HEAD actual de integration
+  post wave 10.
 
 ### Lecciones de integración (waves 2 y 5)
 
@@ -179,8 +205,8 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 
 - ~~Wave 6: PKG-103 + PKG-104~~ (INTEGRADA). ~~Wave 7: PKG-109 S1 gate~~ (INTEGRADA, S1 CERRADO).
   ~~Wave 8: PKG-200~~ (INTEGRADA). ~~Wave 9: PKG-201 + PKG-202~~ (INTEGRADA).
-- Wave 10: PKG-203 (plan decision/tasks) — **LISTA, arriba**.
-- Wave 11: PKG-209 (S2 gate, blockers 200–203). Wave 12: PKG-300 + PKG-304.
+  ~~Wave 10: PKG-203~~ (INTEGRADA).
+- Wave 11: PKG-209 (S2 gate, blockers 200–203 ✓) — **LISTA, arriba**. Wave 12: PKG-300 + PKG-304.
   Wave 13: PKG-301. Wave 14: PKG-302. Wave 15: PKG-303.
   Wave 16: PKG-309 (S3 HITL gate — complexity gate + dogfood;
   NO continuar si falla el gate de complejidad).
@@ -224,11 +250,15 @@ Integración wave 6: rebases limpios; seam compartido sólo `contracts/package.j
 
 Integración waves 7-9: conflictos por unión resueltos en contracts/package.json (subpaths ./planning/planner + ./planning/refuter; GIT_EDITOR=true para evitar nano interactivo). Verify verde con PG real en los 3 SHAs rebasados. 19/30 packages integrados. S1 cerrado.
 
-### En curso (post wave 9)
+| PKG-203 | `b818fbe` | Plan decision + task materialization. APPROVED ronda 1. Kahn topológico real para AC4; materialización idempotente en `decided_artifact_id` verificada con PG real (segunda llamada no inserta, constraint UNIQUE respalda incluso escritura cruda); accept-plan-v1 materializa en la MISMA transacción de confirmación. Minor no bloqueante a PKG-209: concurrent-caller unique-violation sin manejo explícito (sin caller concurrente real todavía). |
 
-- **Wave 10 = PKG-203 (plan decision/tasks)** — LISTA PARA DESPACHAR, arriba.
-- Después wave 11: PKG-209 (S2 gate, blockers 200–203). Wave 12: PKG-300+304.
-- **D94 scheduler/tasks** OBLIGATORIO desde aquí: contrato §15/§17.
+Integración wave 10: sin rebase (integration no se había movido desde wave 9). Verify verde con PG real: 450/451 backend (1 fallo esperado — snapshot de schema-budget, asignado a PKG-209 por PACKAGE-GUIDE), 166/166 frontend, 181/181 contracts. 20/30 packages integrados. PKG-209 (S2 gate) `ready`.
+
+### En curso (post wave 10)
+
+- **Wave 11 = PKG-209 (S2 gate, blockers 200–203 ✓ todos integrados)** — LISTA PARA DESPACHAR, arriba.
+- Después wave 12: PKG-300 + PKG-304 en paralelo (blocker: PKG-209).
+- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203.
 
 ## Estado anterior (post wave 4 — S0 COMPLETO)
 
