@@ -31,7 +31,7 @@ integration branch.
 | `PKG-201` | integrated | b23839c | receipts/PKG-201.md |
 | `PKG-202` | integrated | 4ab4094 | receipts/PKG-202.md |
 | `PKG-203` | integrated | b818fbe | receipts/PKG-203.md |
-| `PKG-209` | ready | — | — |
+| `PKG-209` | active | — | — |
 | `PKG-300` | pending | — | — |
 | `PKG-304` | pending | — | — |
 | `PKG-301` | pending | — | — |
