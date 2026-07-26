@@ -9,7 +9,7 @@ reemplaza a esos; sólo registra el estado operativo de la orquestación.
 ## Estado al 2026-07-26 (RELEVO — post wave 10 integrada, wave 11 lista)
 
 **Último HEAD de `target-v2/integration`:** ver `git log --oneline -1` (post
-wave 10). **20/30 packages integrados.** S1 cerrado. PKG-209 (S2 gate) `ready`.
+wave 10). **16/30 packages integrados.** S1 cerrado. PKG-209 (S2 gate) `ready`.
 Ver STATUS.md para el dato vivo.
 
 ### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
@@ -252,7 +252,7 @@ Integración waves 7-9: conflictos por unión resueltos en contracts/package.jso
 
 | PKG-203 | `b818fbe` | Plan decision + task materialization. APPROVED ronda 1. Kahn topológico real para AC4; materialización idempotente en `decided_artifact_id` verificada con PG real (segunda llamada no inserta, constraint UNIQUE respalda incluso escritura cruda); accept-plan-v1 materializa en la MISMA transacción de confirmación. Minor no bloqueante a PKG-209: concurrent-caller unique-violation sin manejo explícito (sin caller concurrente real todavía). |
 
-Integración wave 10: sin rebase (integration no se había movido desde wave 9). Verify verde con PG real: 450/451 backend (1 fallo esperado — snapshot de schema-budget, asignado a PKG-209 por PACKAGE-GUIDE), 166/166 frontend, 181/181 contracts. 20/30 packages integrados. PKG-209 (S2 gate) `ready`.
+Integración wave 10: sin rebase (integration no se había movido desde wave 9). Verify verde con PG real: 450/451 backend (1 fallo esperado — snapshot de schema-budget, asignado a PKG-209 por PACKAGE-GUIDE), 166/166 frontend, 181/181 contracts. 16/30 packages integrados. PKG-209 (S2 gate) `ready`.
 
 ### En curso (post wave 10)
 
