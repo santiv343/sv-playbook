@@ -6,11 +6,11 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-26 (RELEVO — post wave 10 integrada, wave 11 lista)
+## Estado al 2026-07-26 (RELEVO — post wave 11 integrada, wave 12 lista)
 
 **Último HEAD de `target-v2/integration`:** ver `git log --oneline -1` (post
-wave 10). **16/30 packages integrados.** S1 cerrado. PKG-209 (S2 gate) `ready`.
-Ver STATUS.md para el dato vivo.
+wave 11). **17/30 packages integrados.** S1 y S2 cerrados. PKG-300/PKG-304
+`ready` en paralelo. Ver STATUS.md para el dato vivo.
 
 ### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
 
@@ -170,17 +170,40 @@ Ver STATUS.md para el dato vivo.
   (no en scope de PKG-203) y sugerencia de extender
   `OperationExecutionOutcome` con variante `invalid-input` para PKG-209.
 
-### Wave 11 — LISTA PARA DESPACHAR
+### Wave 11 — INTEGRADA (PKG-209, S2 gate)
 
-- **PKG-209** (S2 gate, blockers 200+201+202+203 ✓ todos integrados): compone
-  composition roots, route tables S2, schema budget acumulado (13 → 16 con
-  las 3 tablas de PKG-203 — actualizar el snapshot hand-maintained de
-  `schema-budget.integration.test.ts`), E2E del slice. Ver
-  `PKG-209-s2-acceptance.md`. Debe además decidir si adopta la variante
-  `invalid-input` sugerida por PKG-203 al mapear `DependencyGraphError` a
-  HTTP. Worktree por crear: `.worktrees/target-v2/pkg-209`, rama
-  `target-v2/pkg-209-s2-gate`, base = HEAD actual de integration
-  post wave 10.
+- **PKG-209** `93d53bc` (2 commits: composición inicial `72d5ba1` +
+  cierre de gaps `93d53bc`): registró artifacts/planner/refuter/decision/
+  tasks en `app.ts`/`AppRoutes.tsx`, wiring de operaciones contra el
+  `OperationRegistry`/`AuthorityService` compartido, schema budget 13→16.
+  **Primera pasada del implementador: DONE_WITH_CONCERNS** (faltaban 3 ACs
+  explícitos del package: matriz de restart AC5, prueba E2E de staleness
+  AC6, fixture Playwright S2) — el orquestador lo detectó, reforzó
+  principios del propio playbook (PRINCIPLE-002 RED genuino, HJ-009 no
+  reclamar VERIFIED sin evidencia real, HJ-016 asumir reviewer adversarial,
+  PRINCIPLE-011 reusar no reimplementar) y lo devolvió al MISMO
+  implementador. Segunda pasada cerró los 3 gaps con evidencia RED→GREEN
+  real y de paso encontró/arregló 3 bugs genuinos: defecto de array
+  literal en `postgres-artifacts-repository.ts` (latente desde PKG-200),
+  falta de guard de idempotencia en `accept-plan-v1`, y un schema de
+  findings del refuter nunca reconciliado entre `contracts/artifacts` y el
+  refuter real (validación de artifacts `refuted` reales siempre fallaba —
+  fix: `findingSchema` importa `refuterFindingSchema`, single source).
+  **Review independiente: APPROVED ronda 1** (sobre la versión ya
+  corregida) — re-ejecutó todo por su cuenta: matriz de restart (3/3),
+  AC6 (1/1), suite completa (460+166+181), y corrió el Playwright S2 él
+  mismo con browser real (no confió en el receipt). Confirmó que "restart"
+  = instancia in-process fresca contra la misma Postgres durable (mismo
+  convenio que PKG-101/PKG-109, verificado citando su propio test), no
+  kill de proceso literal — declarado honestamente así, no inflado.
+  Residual documentado: `reject-plan-v1`/`amend-plan-v1` no tienen el
+  mismo guard de idempotencia que `accept-plan-v1` (sin caller concurrente
+  real todavía); Docker Compose E2E no re-verificado (fixture corre vía
+  `tsx`, `packages/contracts` como TS source falla resolución ESM bajo
+  `node` plano en la imagen — follow-up).
+- **Integración:** sin rebase (integration no se había movido). Verify
+  verde con PG real: backend 460/460, frontend 166/166, contracts
+  181/181, `generate-plan.mjs --check` verde. **S2 cerrado.**
 
 ### Lecciones de integración (waves 2 y 5)
 
@@ -205,8 +228,9 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 
 - ~~Wave 6: PKG-103 + PKG-104~~ (INTEGRADA). ~~Wave 7: PKG-109 S1 gate~~ (INTEGRADA, S1 CERRADO).
   ~~Wave 8: PKG-200~~ (INTEGRADA). ~~Wave 9: PKG-201 + PKG-202~~ (INTEGRADA).
-  ~~Wave 10: PKG-203~~ (INTEGRADA).
-- Wave 11: PKG-209 (S2 gate, blockers 200–203 ✓) — **LISTA, arriba**. Wave 12: PKG-300 + PKG-304.
+  ~~Wave 10: PKG-203~~ (INTEGRADA). ~~Wave 11: PKG-209 S2 gate~~ (INTEGRADA, S2 CERRADO).
+- **Wave 12: PKG-300 + PKG-304 en paralelo** (blocker común: PKG-209 ✓) —
+  LISTA PARA DESPACHAR.
   Wave 13: PKG-301. Wave 14: PKG-302. Wave 15: PKG-303.
   Wave 16: PKG-309 (S3 HITL gate — complexity gate + dogfood;
   NO continuar si falla el gate de complejidad).
@@ -248,17 +272,22 @@ Integración wave 6: rebases limpios; seam compartido sólo `contracts/package.j
 | PKG-201 | `b23839c` | Planner. CHANGES-REQUESTED (receipt missing, PRINCIPLE-011 dup role contract, AC3 no-duplicate sin mecanismo real ni PG test, sin RED). Fix: receipt + import de contracts + idempotencia service-level + PG integration test RED→GREEN. Aprobado ronda 2. |
 | PKG-202 | `4ab4094` | Refuter. APPROVED ronda 1. Follow-ups a PKG-209: identity guard hardening, PG integration, severity dedup. |
 
-Integración waves 7-9: conflictos por unión resueltos en contracts/package.json (subpaths ./planning/planner + ./planning/refuter; GIT_EDITOR=true para evitar nano interactivo). Verify verde con PG real en los 3 SHAs rebasados. 19/30 packages integrados. S1 cerrado.
+Integración waves 7-9: conflictos por unión resueltos en contracts/package.json (subpaths ./planning/planner + ./planning/refuter; GIT_EDITOR=true para evitar nano interactivo). Verify verde con PG real en los 3 SHAs rebasados. 15/30 packages integrados. S1 cerrado.
 
 | PKG-203 | `b818fbe` | Plan decision + task materialization. APPROVED ronda 1. Kahn topológico real para AC4; materialización idempotente en `decided_artifact_id` verificada con PG real (segunda llamada no inserta, constraint UNIQUE respalda incluso escritura cruda); accept-plan-v1 materializa en la MISMA transacción de confirmación. Minor no bloqueante a PKG-209: concurrent-caller unique-violation sin manejo explícito (sin caller concurrente real todavía). |
 
 Integración wave 10: sin rebase (integration no se había movido desde wave 9). Verify verde con PG real: 450/451 backend (1 fallo esperado — snapshot de schema-budget, asignado a PKG-209 por PACKAGE-GUIDE), 166/166 frontend, 181/181 contracts. 16/30 packages integrados. PKG-209 (S2 gate) `ready`.
 
-### En curso (post wave 10)
+| PKG-209 | `93d53bc` | S2 gate. Primera pasada DONE_WITH_CONCERNS (faltaban AC5/AC6/E2E) → devuelto al mismo implementador con refuerzo explícito de principios del playbook → segunda pasada cerró los 3 gaps y arregló 3 bugs reales (array literal Postgres, idempotencia accept-plan-v1, schema de findings del refuter nunca reconciliado). APPROVED ronda 1 (sobre la versión corregida) — reviewer re-ejecutó restart matrix, AC6, suite completa y Playwright E2E él mismo con browser real. Schema budget 13→16. **S2 cerrado.** |
 
-- **Wave 11 = PKG-209 (S2 gate, blockers 200–203 ✓ todos integrados)** — LISTA PARA DESPACHAR, arriba.
-- Después wave 12: PKG-300 + PKG-304 en paralelo (blocker: PKG-209).
-- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203.
+Integración wave 11: sin rebase. Verify verde con PG real: 460/460 backend, 166/166 frontend, 181/181 contracts. 17/30 packages integrados. PKG-300/PKG-304 `ready` en paralelo.
+
+### En curso (post wave 11)
+
+- **Wave 12 = PKG-300 (implementer workspace) + PKG-304 (delivery UI) en
+  paralelo** (blocker común: PKG-209 ✓) — LISTA PARA DESPACHAR.
+- Después wave 13: PKG-301 (blocker: PKG-300).
+- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203/PKG-209.
 
 ## Estado anterior (post wave 4 — S0 COMPLETO)
 
