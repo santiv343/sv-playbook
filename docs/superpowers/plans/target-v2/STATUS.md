@@ -32,9 +32,9 @@ integration branch.
 | `PKG-202` | integrated | 4ab4094 | receipts/PKG-202.md |
 | `PKG-203` | integrated | b818fbe | receipts/PKG-203.md |
 | `PKG-209` | integrated | 93d53bc | receipts/PKG-209.md |
-| `PKG-300` | active | — | — |
+| `PKG-300` | integrated | 02c9dd0 | receipts/PKG-300.md |
 | `PKG-304` | integrated | 276bc86 | receipts/PKG-304.md |
-| `PKG-301` | pending | — | — |
+| `PKG-301` | ready | — | — |
 | `PKG-302` | pending | — | — |
 | `PKG-303` | pending | — | — |
 | `PKG-309` | pending | — | — |

@@ -6,11 +6,11 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-26 (RELEVO — post wave 11 integrada, wave 12 lista)
+## Estado al 2026-07-26 (RELEVO — post wave 12 integrada, wave 13 lista)
 
 **Último HEAD de `target-v2/integration`:** ver `git log --oneline -1` (post
-wave 11). **17/30 packages integrados.** S1 y S2 cerrados. PKG-300/PKG-304
-`ready` en paralelo. Ver STATUS.md para el dato vivo.
+wave 12). **19/30 packages integrados.** S1 y S2 cerrados. PKG-301 `ready`.
+Ver STATUS.md para el dato vivo.
 
 ### CÓMO RETOMAR EN FRÍO (cold start — leer esto primero)
 
@@ -229,9 +229,9 @@ mismo implementador (mismo scope) → re-review (mismo revisor).
 - ~~Wave 6: PKG-103 + PKG-104~~ (INTEGRADA). ~~Wave 7: PKG-109 S1 gate~~ (INTEGRADA, S1 CERRADO).
   ~~Wave 8: PKG-200~~ (INTEGRADA). ~~Wave 9: PKG-201 + PKG-202~~ (INTEGRADA).
   ~~Wave 10: PKG-203~~ (INTEGRADA). ~~Wave 11: PKG-209 S2 gate~~ (INTEGRADA, S2 CERRADO).
-- **Wave 12: PKG-300 + PKG-304 en paralelo** (blocker común: PKG-209 ✓) —
-  LISTA PARA DESPACHAR.
-  Wave 13: PKG-301. Wave 14: PKG-302. Wave 15: PKG-303.
+  ~~Wave 12: PKG-300 + PKG-304~~ (INTEGRADA).
+- **Wave 13: PKG-301** (blocker: PKG-300 ✓) — LISTA PARA DESPACHAR.
+  Wave 14: PKG-302. Wave 15: PKG-303.
   Wave 16: PKG-309 (S3 HITL gate — complexity gate + dogfood;
   NO continuar si falla el gate de complejidad).
 - Wave 17: PKG-400, 401, 402, 403, 405 (paralelo). Wave 18: PKG-404.
@@ -282,12 +282,20 @@ Integración wave 10: sin rebase (integration no se había movido desde wave 9).
 
 Integración wave 11: sin rebase. Verify verde con PG real: 460/460 backend, 166/166 frontend, 181/181 contracts. 17/30 packages integrados. PKG-300/PKG-304 `ready` en paralelo.
 
-### En curso (post wave 11)
+| PKG-304 | `276bc86` | Delivery timeline read models + UI. **3 rondas de review** — ronda 1 CHANGES-REQUESTED (enum de integration-outcome inventado en vez del canónico del contrato §7, violación PRINCIPLE-011, 2/6 fixtures faltantes); ronda 2 CHANGES-REQUESTED (el fix quedó sólo en el contrato — el componente nunca leía `outcome`, así que `ambiguous` seguía renderizando el check verde de éxito, violación real de AC3); ronda 3 APPROVED — branch de render ahora chequea `outcome` ANTES que `status`, estructuralmente imposible que ambiguous/target-moved/rejected lleguen al branch de éxito. Escrito en Haiku; ningún round-trip fue por falta de ejecución, todos por gaps reales de cobertura semántica. |
+| PKG-300 | `02c9dd0` | Task delivery, git worktree, CAS scheduler, escape detection. **Primer intento (Haiku) se descarriló** — invocó su propio flujo de "writing-plans" y no escribió ni commiteó nada al repo; redespachado en Sonnet. APPROVED CON OBSERVACIONES ronda 1: CAS real (`UPDATE` condicional atómico, no read-then-write), escape detection real (normalización de paths contra un root virtual, no un `startsWith` superficial), ambos con RED genuino contra la versión ingenua. Residual aceptado no bloqueante: `startTaskDelivery` no comparte transacción con la creación del job (fuera de write scope — `modules/jobs/` no tocado); es código muerto hoy (sin wiring a composition root todavía) así que no es alcanzable en producción. **Condición explícita para PKG-309: no cablear `startTaskDelivery` en vivo hasta que exista compensación para ese caso.** |
 
-- **Wave 12 = PKG-300 (implementer workspace) + PKG-304 (delivery UI) en
-  paralelo** (blocker común: PKG-209 ✓) — LISTA PARA DESPACHAR.
-- Después wave 13: PKG-301 (blocker: PKG-300).
-- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203/PKG-209.
+Integración wave 12: PKG-304 mergeado primero (sin rebase); PKG-300 rebaseado sobre integration (conflicto esperado en `contracts/package.json`, resuelto por unión alfabética de subpaths `./delivery`, `./delivery/workspaces`, `./delivery/implementer`). Verify verde con PG real en ambos: backend 504/504 (incluye las 44 tests de delivery), frontend 191/191, contracts 184/184. 19/30 packages integrados. PKG-301 `ready`.
+
+### En curso (post wave 12)
+
+- **Wave 13 = PKG-301 (candidate/verify, blocker: PKG-300 ✓)** — LISTA PARA
+  DESPACHAR. Ver `PKG-301-candidate-verify.md`.
+- Después wave 14: PKG-302 (independent review, blocker: PKG-301).
+- **D94 scheduler/tasks** sigue OBLIGATORIO: contrato §15/§17, ya aplicado en PKG-203/PKG-209/PKG-300.
+- **Recordatorio para PKG-309** (no antes): la condición de PKG-300 sobre
+  `startTaskDelivery` arriba — no wiring en vivo sin compensación de job
+  huérfano.
 
 ## Estado anterior (post wave 4 — S0 COMPLETO)
 
