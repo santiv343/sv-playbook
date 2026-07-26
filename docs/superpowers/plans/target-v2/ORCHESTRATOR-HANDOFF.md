@@ -6,10 +6,10 @@ Autoridad normativa: `implementation-contract.md`, `PACKAGE-GUIDE.md`,
 `plan-manifest.json` (grafo), `STATUS.md` (estado mutable). Este documento NO
 reemplaza a esos; sólo registra el estado operativo de la orquestación.
 
-## Estado al 2026-07-25 (RELEVO — post wave 8 integrada, wave 9 sin despachar)
+## Estado al 2026-07-25 (RELEVO — post wave 9 integrada, wave 10 sin despachar)
 
-**Último HEAD de `target-v2/integration`:** `b32ee43` (chore: PKG-200
-integrated; PKG-201/202 ready). **17/30 packages integrados.** S1 cerrado.
+**Último HEAD de `target-v2/integration`:** `ab78364` (chore: PKG-201
+integrated; PKG-203 ready). **19/30 packages integrados.** S1 cerrado.
 Ver STATUS.md para el dato vivo.
 
 ### Wave 6 — INTEGRADA (PKG-103 + PKG-104, paralelo)
@@ -84,20 +84,39 @@ Ver STATUS.md para el dato vivo.
   cross-equivalence; (3) PRINCIPLE-002 — sin RED evidence → añadido. Aprobado
   ronda 2. Rebase limpio; verify verde con PG.
 
-### Wave 9 — LISTA PARA DESPACHAR (paralelo, scopes disjuntos)
+### Wave 9 — INTEGRADA (PKG-201 planner + PKG-202 refuter, paralelo)
 
-- **PKG-201** (planner, blocker 200 ✓): role `planner`, `requestPlanning`
-  delegable, job agent-turn → structured planning output → runtime valida →
-  artifact `planned`. NO materializa/acepta. Ver `PKG-201-planner.md`.
-- **PKG-202** (refuter, blocker 200 ✓): role `refuter`, session/attempt
-  INDEPENDIENTE del planner, `requestRefutation` delegable, structured
-  findings → artifact `refuted` (preserva plan). Ver `PKG-202-refuter.md`.
-- Worktrees por crear: `.worktrees/target-v2/pkg-201` (rama
-  `target-v2/pkg-201-planner`) y `pkg-202` (`target-v2/pkg-202-refuter`),
-  base `b32ee43`. Sin tablas nuevas (ambos reusan `artifacts`); seam
-  compartido sólo `contracts/package.json` (subpaths `./planning/planner` +
-  `./planning/refuter`, unión alfabética). NO tocan composition roots
-  (PKG-209 S2 gate registra operations/plugins).
+- **PKG-201** `b23839c` (post-rebase): role `planner`, `requestPlanning`
+  delegable (factory, PKG-209 registra), agent-turn → structured planning
+  output → runtime valida → artifact `planned` idempotente. **Review
+  independiente** (primer dispatch del reviewer devolvió vacío —
+  re-despachado): CHANGES-REQUESTED — (1) **receipt faltante** (no existía);
+  (2) PRINCIPLE-011 `PLANNER_ROLE_CONTRACT` duplicado → import de contracts;
+  (3) **AC3 no-duplicate sólo probado con fakes, sin mecanismo real** →
+  idempotencia service-level + PG integration test (RED→GREEN); (4) sin RED
+  evidence → añadido. Aprobado ronda 2.
+- **PKG-202** `4ab4094` (post-rebase): role `refuter` (session/attempt
+  INDEPENDIENTE), `requestRefutation` delegable, structured findings →
+  artifact `refuted` (preserva plan). APPROVED ronda 1. Follow-ups no
+  blocking para PKG-209: (a) identity guard deriva del input, no del
+  capability — hardening requiere `principal` en `OperationExecutorContext`
+  (PKG-100); (b) sin PG integration test (la composición PKG-200 immutability
+  + handler unit cubre AC2/AC5); (c) severity levels duplicados inline
+  (PRINCIPLE-011 menor). Reviewer barrel export `OperationExecutorContext`
+  confirmado aditivo.
+- **Integración:** seam compartido `contracts/package.json` (subpaths
+  `./planning/planner` + `./planning/refuter`); conflicto resuelto por UNIÓN
+  (alfabética), rebase --continue con `GIT_EDITOR=true` (nano no interactivo
+  en este entorno). Verify verde con PG en ambos. AC3 de PKG-201 corrió con PG.
+
+### Wave 10 — LISTA PARA DESPACHAR
+
+- **PKG-203** (plan-decision/tasks, blockers 201+202 ✓): human decide
+  accept/reject/amend el bundle; materialización idempotente de sprint/tasks.
+  Ver `PKG-203-plan-decision-tasks.md`. **OJO D94**: semántica scheduler/
+  tasks (contrato §15/§17) — `position` autoritativa, selección por orden
+  total, un delivery activo. Worktree por crear: `.worktrees/target-v2/pkg-203`,
+  rama `target-v2/pkg-203-plan-tasks`, base `ab78364`. Single-package wave.
 
 ### Lecciones de integración (waves 2 y 5)
 
