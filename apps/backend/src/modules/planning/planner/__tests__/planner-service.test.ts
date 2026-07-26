@@ -698,34 +698,50 @@ describe("PlannerService.handlePlannerResult", () => {
     }
   });
 
-  it("PKG-201-AC3: RED — second handlePlannerResult creates a duplicate (no idempotency yet)", async () => {
-    // RED evidence: see the PG integration test (planner-ac3.integration.test.ts)
-    // for the real Postgres-backed RED evidence. This unit test proves that
-    // without idempotency, two separate createArtifact calls happen.
-    let callCount = 0;
+  it("PKG-201-AC3: GREEN — idempotent handlePlannerResult returns same artifactId (no duplicate)", async () => {
+    // AC3 (GREEN): with idempotency, createArtifact is called only once.
+    // The second call finds the existing artifact via listByProject + filter.
+    const stored: ArtifactRecord[] = [];
+    let createCallCount = 0;
+
     const trackingArtifacts: ArtifactsService = {
       ...fakeArtifactsService(true),
+      listByProject: async () => [...stored],
       createArtifact: async (input) => {
-        callCount++;
-        return fakeArtifactRecord({
-          id: `artifact-${callCount}`,
+        createCallCount++;
+        const record = fakeArtifactRecord({
+          id: `artifact-${createCallCount}`,
           projectId: input.projectId,
+          intentVersion: input.intentVersion,
+          intentDigest: input.intentDigest,
           producerAttemptId: input.producerAttemptId,
+          value: input.value,
         });
+        stored.push(record);
+        return record;
       },
     };
 
     const service = makePlannerService({
-      jobs: fakeJobEngine("job-ac3", true),
+      jobs: fakeJobEngine("job-ac3-green", true),
       artifacts: trackingArtifacts,
       succeed: true,
     });
 
-    await service.handlePlannerResult("job-ac3");
-    await service.handlePlannerResult("job-ac3");
+    const result1 = await service.handlePlannerResult("job-ac3-green");
+    expect(result1.ok).toBe(true);
 
-    // Without idempotency, createArtifact is called TWICE
-    expect(callCount).toBe(2);
+    const result2 = await service.handlePlannerResult("job-ac3-green");
+    expect(result2.ok).toBe(true);
+
+    // Same artifactId returned (no duplicate)
+    if (result1.ok && result2.ok) {
+      expect(result2.artifactId).toBe(result1.artifactId);
+    }
+
+    // createArtifact called exactly once
+    expect(createCallCount).toBe(1);
+    expect(stored.length).toBe(1);
   });
 
   it("returns error when job is not found", async () => {

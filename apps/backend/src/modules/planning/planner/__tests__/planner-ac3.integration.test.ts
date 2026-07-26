@@ -193,10 +193,9 @@ describe.runIf(FILE_URL)("PKG-201-AC3: planner idempotency (PG integration)", ()
     await destroyDatabase(db);
   });
 
-  it("PKG-201-AC3: RED — second handlePlannerResult must NOT create a duplicate (fails without idempotency)", async () => {
-    // RED evidence: WITHOUT idempotency, calling handlePlannerResult twice
-    // SHALL create only one artifact. The idempotency check is missing →
-    // this test FAILS (two artifacts are created instead of one).
+  it("PKG-201-AC3: GREEN — second handlePlannerResult returns same artifactId (PG-backed idempotency)", async () => {
+    // GREEN (with idempotency fix): calling handlePlannerResult twice for
+    // the same job produces exactly one artifact row in Postgres.
     const plannerService = createPlannerService({
       jobs: makeJobEngine(),
       artifacts: artifactsService,
@@ -215,17 +214,22 @@ describe.runIf(FILE_URL)("PKG-201-AC3: planner idempotency (PG integration)", ()
     const result2: HandlePlannerResultOutcome = await plannerService.handlePlannerResult(JOB_ID);
     expect(result2.ok).toBe(true);
 
-    // FAILS: WITHOUT idempotency, result2.artifactId is DIFFERENT from result1
+    // Same artifactId → no duplicate created
+    expect(result1.ok).toBe(true);
+    expect(result2.ok).toBe(true);
     if (result1.ok && result2.ok) {
       expect(result2.artifactId).toBe(result1.artifactId);
     }
 
-    // FAILS: Two rows in the database instead of one
+    // Exactly one artifact in the database
     const rows = await db
       .selectFrom("artifacts")
       .selectAll()
       .where("project_id", "=", PROJECT_ID)
       .execute();
     expect(rows.length).toBe(1);
+    if (result1.ok) {
+      expect(rows[0]!.id).toBe(result1.artifactId);
+    }
   });
 });

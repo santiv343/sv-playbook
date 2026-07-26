@@ -207,8 +207,18 @@ export function createPlannerService(deps: PlannerServiceDeps): PlannerService {
         createdAt: nowFn().toISOString(),
       };
 
-      // RED: idempotency check intentionally omitted — a second call creates
-      // a duplicate artifact (PKG-201-AC3 RED evidence).
+      // 4. Idempotency check (AC3): if a planned artifact for the same producer
+      //    (same job step) already exists, return it instead of duplicating.
+      const existing = await deps.artifacts.listByProject(projectId);
+      const duplicate = existing.find(
+        (a) =>
+          a.kind === "planning-cycle-v1" &&
+          a.producerAttemptId === step.id &&
+          a.intentDigest === intentDigest,
+      );
+      if (duplicate) {
+        return { ok: true, artifactId: duplicate.id, digest: duplicate.digest };
+      }
 
       const artifactInput: CreateArtifactInput = {
         kind: "planning-cycle-v1",
