@@ -11,6 +11,7 @@
     "./authority": "./src/authority/index.ts",
     "./conversations": "./src/conversations/index.ts",
     "./planning": "./src/planning/index.ts",
+    "./planning/planner": "./src/planning/planner/index.ts",
     "./planning/refuter": "./src/planning/refuter/index.ts",
     "./events": "./src/events/index.ts",
     "./health": "./src/health/index.ts",
