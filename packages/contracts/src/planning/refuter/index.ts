@@ -23,7 +23,10 @@ export const noMaterialFindingsSchema = z.object({
 });
 
 export const refutationResultSchema: z.ZodType<
-  | { isNoMaterialFindings: false; findings: Array<z.infer<typeof refuterFindingSchema>> }
+  | {
+      isNoMaterialFindings: false;
+      findings: Array<z.infer<typeof refuterFindingSchema>>;
+    }
   | { isNoMaterialFindings: true; justification: string }
 > = z.union([
   z.object({

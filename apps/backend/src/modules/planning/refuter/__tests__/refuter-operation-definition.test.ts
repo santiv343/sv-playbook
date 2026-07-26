@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createRefuterOperationDefinition, REFUTER_OPERATION_IDS } from "../application/refuter-operation-definition.js";
+import {
+  createRefuterOperationDefinition,
+  REFUTER_OPERATION_IDS,
+} from "../application/refuter-operation-definition.js";
 
 describe("PKG-202: refuter operation definition", () => {
   it("defines a delegable 'planning.refuter.request-refutation' operation", () => {

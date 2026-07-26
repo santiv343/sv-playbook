@@ -7,12 +7,14 @@ describe("PKG-202: refuter fixture (deterministic)", () => {
     const pack = compileRefuterContext({
       intent: {
         version: 1,
-        digest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        digest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         payload: { goal: "Build a CI/CD pipeline" },
       },
       plannedArtifact: {
         id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-        digest: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        digest:
+          "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         value: {
           stage: "planned",
           plan: { milestones: [{ id: "m1", description: "Setup CI" }] },

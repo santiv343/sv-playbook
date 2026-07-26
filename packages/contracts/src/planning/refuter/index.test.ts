@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
-import { FINDING_SEVERITY_LEVELS, refutationResultSchema, refuterFindingSchema, requestRefutationInputSchema } from "./index.js";
+import {
+  FINDING_SEVERITY_LEVELS,
+  refutationResultSchema,
+  refuterFindingSchema,
+  requestRefutationInputSchema,
+} from "./index.js";
 
 describe("PKG-202 refuter contracts", () => {
   describe("refuterFindingSchema", () => {
@@ -86,8 +90,7 @@ describe("PKG-202 refuter contracts", () => {
       };
       const parsed = refutationResultSchema.safeParse(result);
       expect(parsed.success).toBe(true);
-      if (parsed.success) {
-        expect(parsed.data.isNoMaterialFindings).toBe(false);
+      if (parsed.success && !parsed.data.isNoMaterialFindings) {
         expect(parsed.data.findings).toHaveLength(1);
       }
     });
@@ -95,7 +98,8 @@ describe("PKG-202 refuter contracts", () => {
     it("PKG-202-AC3: accepts no-material-findings with justification", () => {
       const result = {
         isNoMaterialFindings: true,
-        justification: "All dependencies are correctly ordered after careful review",
+        justification:
+          "All dependencies are correctly ordered after careful review",
       };
       const parsed = refutationResultSchema.safeParse(result);
       expect(parsed.success).toBe(true);

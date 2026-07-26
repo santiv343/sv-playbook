@@ -60,7 +60,9 @@ describe("PKG-202-AC6: UI distinguishes a finding from evidence mechanically", (
     expect(html).toContain("data-finding-evidence");
 
     // Each piece has its own data attribute — mechanical selectability
-    expect(html).toContain("Milestone ordering violates dependency constraints");
+    expect(html).toContain(
+      "Milestone ordering violates dependency constraints",
+    );
     expect(html).toContain("Reorder milestones");
   });
 

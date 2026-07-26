@@ -1,26 +1,46 @@
+import type { ArtifactsService } from "../../../artifacts/index.js";
 import type {
-  ArtifactRecord,
-  ArtifactsService,
-} from "../../../artifacts/index.js";
-import type { OperationExecutionOutcome, OperationExecutorContext, OperationHandler } from "../../../authority/index.js";
+  OperationExecutionOutcome,
+  OperationExecutorContext,
+  OperationHandler,
+} from "../../../authority/index.js";
 
 export interface RefuterHandlerDeps {
   readonly artifactsService: ArtifactsService;
 }
+
+interface FindingInput {
+  readonly findingId: string;
+  readonly severity: string;
+  readonly claim: string;
+  readonly evidence: string;
+  readonly consequence: string;
+  readonly suggestedResolution: string;
+}
+
+interface RefutationResultWithFindings {
+  readonly isNoMaterialFindings: false;
+  readonly findings: readonly FindingInput[];
+}
+
+interface RefutationResultNoFindings {
+  readonly isNoMaterialFindings: true;
+  readonly justification: string;
+}
+
+type RefutationInput = {
+  readonly plannedArtifactId: string;
+  readonly refuterAttemptId: string;
+  readonly refutationResult:
+    RefutationResultWithFindings | RefutationResultNoFindings;
+};
 
 const REFUTED_STAGE = "refuted";
 
 function buildRefutedValue(
   plannedValue: Record<string, unknown>,
   refuterAttemptId: string,
-  findings: Array<{
-    findingId: string;
-    severity: string;
-    claim: string;
-    evidence: string;
-    consequence: string;
-    suggestedResolution: string;
-  }>,
+  findings: readonly FindingInput[],
 ): Record<string, unknown> {
   return {
     projectId: plannedValue.projectId,
@@ -32,7 +52,7 @@ function buildRefutedValue(
     humanDecision: null,
     sprintProposal: plannedValue.sprintProposal ?? null,
     taskProposals: plannedValue.taskProposals ?? [],
-    producerPrincipal: "agent",
+    producerPrincipal: "agent" as const,
     producerAttemptId: refuterAttemptId,
     createdAt: new Date().toISOString(),
   };
@@ -47,15 +67,8 @@ export function createRequestRefutationHandler(
     async execute(
       ctx: OperationExecutorContext,
     ): Promise<OperationExecutionOutcome> {
-      const input = ctx.input as {
-        plannedArtifactId: string;
-        refuterAttemptId: string;
-        refutationResult:
-          | { isNoMaterialFindings: false; findings: Array<Record<string, string>> }
-          | { isNoMaterialFindings: true; justification: string };
-      };
+      const input = ctx.input as RefutationInput;
 
-      // Look up the planned artifact
       const plannedArtifact = await artifactsService.getArtifact(
         input.plannedArtifactId,
       );
@@ -68,15 +81,7 @@ export function createRequestRefutationHandler(
         return { ok: false, reason: "not-found" };
       }
 
-      // Build findings array
-      let findings: Array<{
-        findingId: string;
-        severity: string;
-        claim: string;
-        evidence: string;
-        consequence: string;
-        suggestedResolution: string;
-      }>;
+      let findings: readonly FindingInput[];
 
       if (input.refutationResult.isNoMaterialFindings) {
         findings = [
@@ -90,24 +95,15 @@ export function createRequestRefutationHandler(
           },
         ];
       } else {
-        findings = input.refutationResult.findings.map((f) => ({
-          findingId: f.findingId,
-          severity: f.severity,
-          claim: f.claim,
-          evidence: f.evidence,
-          consequence: f.consequence,
-          suggestedResolution: f.suggestedResolution,
-        }));
+        findings = input.refutationResult.findings;
       }
 
-      // Build the refuted artifact value — preserves plan intact (AC2)
       const refutedValue = buildRefutedValue(
         plannedArtifact.value as Record<string, unknown>,
         input.refuterAttemptId,
         findings,
       );
 
-      // Create the refuted artifact (NEW artifact, AC5: does not overwrite)
       const artifact = await artifactsService.createArtifact({
         kind: "planning-cycle-v1",
         schemaVersion: "1",

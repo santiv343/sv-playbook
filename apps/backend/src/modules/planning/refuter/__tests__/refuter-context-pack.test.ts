@@ -5,7 +5,11 @@ import { compileRefuterContext } from "../application/refuter-context-pack.js";
 describe("PKG-202: refuter context pack", () => {
   it("compiles a context pack with intent, planned artifact, and evidence", () => {
     const pack = compileRefuterContext({
-      intent: { version: 1, digest: "a".repeat(64), payload: { goal: "Build X" } },
+      intent: {
+        version: 1,
+        digest: "a".repeat(64),
+        payload: { goal: "Build X" },
+      },
       plannedArtifact: {
         id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         digest: "b".repeat(64),

@@ -8,5 +8,8 @@ export interface FindingItem {
 }
 
 export type RefutationResult =
-  | { readonly isNoMaterialFindings: false; readonly findings: readonly FindingItem[] }
+  | {
+      readonly isNoMaterialFindings: false;
+      readonly findings: readonly FindingItem[];
+    }
   | { readonly isNoMaterialFindings: true; readonly justification: string };

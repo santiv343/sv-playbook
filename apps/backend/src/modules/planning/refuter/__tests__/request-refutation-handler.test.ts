@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import type { ArtifactRecord, ArtifactsService } from "../../../artifacts/index.js";
+import type {
+  ArtifactRecord,
+  ArtifactsService,
+} from "../../../artifacts/index.js";
 import type { OperationExecutorContext } from "../../../authority/index.js";
 import { createRequestRefutationHandler } from "../application/request-refutation-handler.js";
 
@@ -17,7 +20,8 @@ function createFakeArtifactsService(): ArtifactsService {
         kind: input.kind,
         schemaVersion: input.schemaVersion,
         value: input.value,
-        digest: "1111111111111111111111111111111111111111111111111111111111111111",
+        digest:
+          "1111111111111111111111111111111111111111111111111111111111111111",
         producerPrincipal: input.producerPrincipal,
         producerAttemptId: input.producerAttemptId,
         parentArtifactIds: input.parentArtifactIds,
@@ -52,7 +56,8 @@ function plannedValue(overrides?: Record<string, unknown>) {
   return {
     projectId: randomUUID(),
     intentVersion: 1,
-    intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    intentDigest:
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     stage: "planned",
     plan: { milestones: [{ id: "m1", description: "Milestone 1" }] },
     refutationFindings: null,
@@ -93,7 +98,8 @@ describe("PKG-202 requestRefutation handler", () => {
         parentArtifactIds: [],
         projectId: randomUUID(),
         intentVersion: 1,
-        intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        intentDigest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       });
 
       // same attempt ID = identity guard rejects
@@ -125,7 +131,8 @@ describe("PKG-202 requestRefutation handler", () => {
         parentArtifactIds: [],
         projectId: randomUUID(),
         intentVersion: 1,
-        intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        intentDigest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       });
 
       const result = await handler.execute(
@@ -140,7 +147,9 @@ describe("PKG-202 requestRefutation handler", () => {
       );
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.output).toHaveProperty("artifactId");
+        expect(
+          (result.output as Record<string, unknown>).artifactId,
+        ).toBeDefined();
       }
     });
   });
@@ -166,7 +175,8 @@ describe("PKG-202 requestRefutation handler", () => {
         parentArtifactIds: [],
         projectId: randomUUID(),
         intentVersion: 1,
-        intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        intentDigest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       });
 
       const result = await handler.execute(
@@ -181,13 +191,14 @@ describe("PKG-202 requestRefutation handler", () => {
       );
       expect(result.ok).toBe(true);
       if (result.ok) {
-        const refuted = await svc.getArtifact(result.output.artifactId);
-        expect(refuted).toBeDefined();
-        const val = refuted!.value as Record<string, unknown>;
+        const out = result.output as { artifactId: string };
+        const refuted = await svc.getArtifact(out.artifactId);
+        const val = (refuted as ArtifactRecord).value as Record<
+          string,
+          unknown
+        >;
         expect(val.plan).toEqual(plannedPlan);
-        // Preserve intent digest
         expect(val.intentDigest).toBe(planned.intentDigest);
-        // Stage is refuted
         expect(val.stage).toBe("refuted");
       }
     });
@@ -240,7 +251,8 @@ describe("PKG-202 requestRefutation handler", () => {
         parentArtifactIds: [],
         projectId: randomUUID(),
         intentVersion: 1,
-        intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        intentDigest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       });
 
       // First refutation
@@ -288,19 +300,38 @@ describe("PKG-202 requestRefutation handler", () => {
       expect(result2.ok).toBe(true);
 
       if (result1.ok && result2.ok) {
-        // Both artifacts exist — second did NOT overwrite first
-        const artifact1 = await svc.getArtifact(result1.output.artifactId);
-        const artifact2 = await svc.getArtifact(result2.output.artifactId);
+        const out1 = result1.output as { artifactId: string };
+        const out2 = result2.output as { artifactId: string };
+        const artifact1 = await svc.getArtifact(out1.artifactId);
+        const artifact2 = await svc.getArtifact(out2.artifactId);
         expect(artifact1).toBeDefined();
         expect(artifact2).toBeDefined();
-        expect(artifact1!.id).not.toBe(artifact2!.id);
+        expect((artifact1 as ArtifactRecord).id).not.toBe(
+          (artifact2 as ArtifactRecord).id,
+        );
 
-        const val1 = artifact1!.value as Record<string, unknown>;
-        const val2 = artifact2!.value as Record<string, unknown>;
-        const findings1 = val1.refutationFindings as Array<Record<string, string>>;
-        const findings2 = val2.refutationFindings as Array<Record<string, string>>;
-        expect(findings1[0].findingId).toBe("retry-f1");
-        expect(findings2[0].findingId).toBe("retry-f2");
+        const val1 = (artifact1 as ArtifactRecord).value as Record<
+          string,
+          unknown
+        >;
+        const val2 = (artifact2 as ArtifactRecord).value as Record<
+          string,
+          unknown
+        >;
+        const findings1 = val1.refutationFindings as Array<
+          Record<string, unknown>
+        >;
+        const findings2 = val2.refutationFindings as Array<
+          Record<string, unknown>
+        >;
+        expect(findings1.length).toBeGreaterThan(0);
+        expect(findings2.length).toBeGreaterThan(0);
+        expect((findings1[0] as Record<string, unknown>).findingId).toBe(
+          "retry-f1",
+        );
+        expect((findings2[0] as Record<string, unknown>).findingId).toBe(
+          "retry-f2",
+        );
       }
     });
   });
@@ -319,7 +350,8 @@ describe("PKG-202 requestRefutation handler", () => {
         parentArtifactIds: [],
         projectId: randomUUID(),
         intentVersion: 1,
-        intentDigest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        intentDigest:
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       });
 
       const result = await handler.execute(
@@ -328,18 +360,24 @@ describe("PKG-202 requestRefutation handler", () => {
           refuterAttemptId: randomUUID(),
           refutationResult: {
             isNoMaterialFindings: true,
-            justification: "All dependencies correctly ordered after thorough review",
+            justification:
+              "All dependencies correctly ordered after thorough review",
           },
         }),
       );
       expect(result.ok).toBe(true);
       if (result.ok) {
-        const refuted = await svc.getArtifact(result.output.artifactId);
+        const out = result.output as { artifactId: string };
+        const refuted = await svc.getArtifact(out.artifactId);
         const val = refuted!.value as Record<string, unknown>;
-        const findings = val.refutationFindings as Array<Record<string, string>>;
+        const findings = val.refutationFindings as Array<
+          Record<string, unknown>
+        >;
         expect(findings).toHaveLength(1);
-        expect(findings[0].findingId).toBe("no-material-findings");
-        expect(findings[0].severity).toBe("info");
+        expect((findings[0] as Record<string, unknown>).findingId).toBe(
+          "no-material-findings",
+        );
+        expect((findings[0] as Record<string, unknown>).severity).toBe("info");
       }
     });
   });

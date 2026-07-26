@@ -2,7 +2,10 @@ export {
   createRequestRefutationHandler,
   type RefuterHandlerDeps,
 } from "./application/request-refutation-handler.js";
-export { REFUTER_ROLE_CONFIG, type RefuterRoleConfig } from "./role/refuter-role.js";
+export {
+  REFUTER_ROLE_CONFIG,
+  type RefuterRoleConfig,
+} from "./role/refuter-role.js";
 export {
   compileRefuterContext,
   type RefuterContextInput,
