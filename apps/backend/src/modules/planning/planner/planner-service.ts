@@ -207,6 +207,9 @@ export function createPlannerService(deps: PlannerServiceDeps): PlannerService {
         createdAt: nowFn().toISOString(),
       };
 
+      // RED: idempotency check intentionally omitted — a second call creates
+      // a duplicate artifact (PKG-201-AC3 RED evidence).
+
       const artifactInput: CreateArtifactInput = {
         kind: "planning-cycle-v1",
         schemaVersion: "1",

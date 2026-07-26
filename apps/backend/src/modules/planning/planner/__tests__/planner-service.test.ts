@@ -698,24 +698,34 @@ describe("PlannerService.handlePlannerResult", () => {
     }
   });
 
-  it("PKG-201-AC3: effect_key UNIQUE prevents duplicate plan artifacts (deterministic)", async () => {
-    // AC3: rely on effect_key UNIQUE (jobs DB constraint) + artifact digest
-    // determinism. The job engine already enforces effect key uniqueness;
-    // this test proves that calling handlePlannerResult with the same job
-    // produces the same artifact digest deterministically.
+  it("PKG-201-AC3: RED — second handlePlannerResult creates a duplicate (no idempotency yet)", async () => {
+    // RED evidence: see the PG integration test (planner-ac3.integration.test.ts)
+    // for the real Postgres-backed RED evidence. This unit test proves that
+    // without idempotency, two separate createArtifact calls happen.
+    let callCount = 0;
+    const trackingArtifacts: ArtifactsService = {
+      ...fakeArtifactsService(true),
+      createArtifact: async (input) => {
+        callCount++;
+        return fakeArtifactRecord({
+          id: `artifact-${callCount}`,
+          projectId: input.projectId,
+          producerAttemptId: input.producerAttemptId,
+        });
+      },
+    };
 
-    const jobs = fakeJobEngine("job-ac3", true);
-    const service = makePlannerService({ jobs, succeed: true });
+    const service = makePlannerService({
+      jobs: fakeJobEngine("job-ac3", true),
+      artifacts: trackingArtifacts,
+      succeed: true,
+    });
 
-    const result1 = await service.handlePlannerResult("job-ac3");
-    expect(result1.ok).toBe(true);
+    await service.handlePlannerResult("job-ac3");
+    await service.handlePlannerResult("job-ac3");
 
-    // Same job, same receipt → same digest from the artifacts service
-    const result2 = await service.handlePlannerResult("job-ac3");
-    expect(result2.ok).toBe(true);
-    if (result1.ok && result2.ok) {
-      expect(result1.digest).toBe(result2.digest);
-    }
+    // Without idempotency, createArtifact is called TWICE
+    expect(callCount).toBe(2);
   });
 
   it("returns error when job is not found", async () => {
