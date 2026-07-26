@@ -62,9 +62,19 @@ export function createPostgresArtifactsRepository(
           digest: input.digest,
           producer_principal: input.producerPrincipal,
           producer_attempt_id: input.producerAttemptId,
+          // PKG-209 fix: the JSON.stringify(...)::uuid[] form this used to
+          // build is not a valid Postgres array literal (it's JSON syntax,
+          // e.g. ["a","b"], not Postgres's {a,b}) — it happened to never be
+          // exercised against real Postgres before (PKG-200's own PG
+          // integration test only ever inserted an EMPTY parentArtifactIds
+          // array). Surfaced by PKG-209's restart-matrix tests, the first
+          // real-Postgres callers with non-empty lineage (refuter/decision
+          // artifacts referencing their parent). `sql.join` inside
+          // `ARRAY[...]` parameterizes each id individually — valid syntax,
+          // no manual literal construction.
           parent_artifact_ids:
             input.parentArtifactIds.length > 0
-              ? sql`${JSON.stringify(input.parentArtifactIds)}::uuid[]`
+              ? sql`ARRAY[${sql.join(input.parentArtifactIds)}]::uuid[]`
               : sql`'{}'::uuid[]`,
           project_id: input.projectId,
           intent_version: input.intentVersion,

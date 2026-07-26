@@ -98,6 +98,26 @@ export function createRequestRefutationHandler(
         findings = input.refutationResult.findings;
       }
 
+      // Idempotency (PKG-209, AC5 restart boundary "after refuter completion,
+      // before artifact creation"): a retried call for the SAME refuter
+      // attempt against the SAME planned artifact must return the existing
+      // refuted artifact, never create a second one. Same convention as
+      // the planner's own idempotency check (planner-service.ts,
+      // producerAttemptId + kind + intentDigest match) — single source for
+      // "what identifies a duplicate retry" across both producers.
+      const existing = await artifactsService.listByProject(
+        plannedArtifact.projectId,
+      );
+      const duplicate = existing.find(
+        (a) =>
+          a.kind === "planning-cycle-v1" &&
+          a.producerAttemptId === input.refuterAttemptId &&
+          a.parentArtifactIds.includes(input.plannedArtifactId),
+      );
+      if (duplicate) {
+        return { ok: true, output: { artifactId: duplicate.id } };
+      }
+
       const refutedValue = buildRefutedValue(
         plannedArtifact.value as Record<string, unknown>,
         input.refuterAttemptId,

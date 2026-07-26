@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyBaseLogger } from "fastify";
 import {
   createAgentTurnEffect,
   OpenCodeAgentExecutionPort,
+  ScriptedAgentExecutionPort,
 } from "./modules/agent-execution/index.js";
 import {
   createArtifactsService,
@@ -58,6 +59,7 @@ import {
   createDecisionHandlers,
   createDecisionOperationDefinitions,
   createDecisionPlugin,
+  createPlanningTriggerPlugin,
 } from "./modules/planning/decision/index.js";
 import {
   createPlannerService,
@@ -203,37 +205,17 @@ export function buildAppModules(
     return project?.name ?? null;
   };
 
-  // Job engine + effect registry moved ahead of planner/refuter wiring: both
-  // need a real JobEngine reference at construction time (no forwarding box
-  // needed here, unlike authorityService below, since nothing upstream of
-  // the job engine needs to call back INTO planner/refuter).
-  const effectRegistry = createEffectRegistry();
-  effectRegistry.register(createNoopEffect());
-  // PKG-103: agent-turn-v1 effect wired to the real OpenCode adapter.
-  // The binary is on PATH per environment; production deployments can set
-  // OPENCODE_BINARY_PATH to override. The adapter uses a temp directory for
-  // probe markers (AC4 crash recovery).
-  const opencodeBinary = process.env.OPENCODE_BINARY_PATH ?? "opencode";
-  const agentExecutionPort = new OpenCodeAgentExecutionPort({
-    opencodeBinary,
-  });
-  effectRegistry.register(createAgentTurnEffect(agentExecutionPort));
-
-  const jobs = createJobEngine({
-    repository: createPostgresJobsRepository(database),
-    runner: createPostgresJobsMutationRunner(database),
-    registry: effectRegistry,
-  });
-
   // PKG-104: MCP capability service uses the deployment signing key.
   const signingKey = new TextEncoder().encode(auth.mcpSigningKey);
   const mcpCapabilities = createCapabilityService(signingKey);
 
   // The authority service does not exist yet at this point (its handlers
   // map is built from handlers that in turn need to call INTO it — e.g. the
-  // refuter-turn trigger mints a delegation grant). A forwarding box closes
-  // the cycle: every handler below only calls these methods at REQUEST
-  // time, long after `authorityService` is assigned below.
+  // refuter-turn trigger mints a delegation grant, and the E2E fixture's
+  // scripted agent port below submits a refutation on the refuter's
+  // behalf). A forwarding box closes the cycle: every consumer below only
+  // calls these methods at REQUEST time, long after `authorityService` is
+  // assigned further down.
   const authorityBox: { current?: AuthorityService } = {};
   const authorityForward: AuthorityService = new Proxy({} as AuthorityService, {
     get(_target, prop) {
@@ -241,6 +223,34 @@ export function buildAppModules(
         prop as string
       ];
     },
+  });
+
+  // Job engine + effect registry moved ahead of planner/refuter wiring: both
+  // need a real JobEngine reference at construction time (no forwarding box
+  // needed here, unlike authorityService above, since nothing upstream of
+  // the job engine needs to call back INTO planner/refuter).
+  const effectRegistry = createEffectRegistry();
+  effectRegistry.register(createNoopEffect());
+  // PKG-103: agent-turn-v1 effect wired to the real OpenCode adapter by
+  // default. PKG-209's S2 Playwright E2E fixture needs deterministic
+  // planner/refuter output (stop condition: never assert on live model
+  // wording) — SVP_FAKE_AGENT_EXECUTION=1 swaps in the scripted port
+  // instead. Production never sets this flag.
+  const agentExecutionPort =
+    process.env.SVP_FAKE_AGENT_EXECUTION === "1"
+      ? new ScriptedAgentExecutionPort({
+          authorityService: authorityForward,
+          capabilityService: mcpCapabilities,
+        })
+      : new OpenCodeAgentExecutionPort({
+          opencodeBinary: process.env.OPENCODE_BINARY_PATH ?? "opencode",
+        });
+  effectRegistry.register(createAgentTurnEffect(agentExecutionPort));
+
+  const jobs = createJobEngine({
+    repository: createPostgresJobsRepository(database),
+    runner: createPostgresJobsMutationRunner(database),
+    registry: effectRegistry,
   });
 
   const planner = createPlannerService({
@@ -431,6 +441,23 @@ function createEventStreamAuthorizer(
   };
 }
 
+// AC5 restart boundary 1 recovery sweep (PKG-209). `listJobs` has no
+// kind/status filter at v1 scale (tier budget: this deployment's job
+// volume does not warrant one yet); filtering client-side is acceptable
+// here since this runs once per process start, not per tick.
+async function recoverSucceededPlanningJobs(
+  jobs: JobEngine,
+  planner: PlannerService,
+): Promise<void> {
+  const recent = await jobs.listJobs(500);
+  const pending = recent.filter(
+    (job) => job.kind === "planning-turn" && job.status === "succeeded",
+  );
+  for (const job of pending) {
+    await planner.handlePlannerResult(job.id);
+  }
+}
+
 export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
   const app = await buildHttpServer({
     environment: deps.environment,
@@ -488,6 +515,13 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
     }),
   );
   await app.register(
+    createPlanningTriggerPlugin({
+      authority: deps.modules.authority.service,
+      authorizer: deps.modules.identity,
+      allowedOrigins: deps.modules.auth.allowedOrigins,
+    }),
+  );
+  await app.register(
     createTasksPlugin({
       service: deps.modules.tasks,
       authorizer: deps.modules.identity,
@@ -527,6 +561,30 @@ export async function buildApp(deps: AppDeps): Promise<BuiltApp> {
       await deps.modules.planner.handlePlannerResult(claimed.job.id);
     },
   });
+  // AC5 restart boundary 1 ("after planner completion, before artifact
+  // creation"): a process that crashes between a planning-turn job
+  // reaching `succeeded` and the onStepOutcome hook above running would,
+  // on a plain restart, never see that job again — claiming the next
+  // step only ever returns non-terminal steps, so nothing would
+  // re-trigger handlePlannerResult. This one-time startup sweep closes
+  // that gap:
+  // `handlePlannerResult` is itself idempotent (producerAttemptId +
+  // intentDigest match, PKG-201), so re-running it for an
+  // already-consumed job is a safe no-op — this never risks a duplicate
+  // artifact, it only guarantees a missed one gets created exactly once.
+  try {
+    await recoverSucceededPlanningJobs(deps.modules.jobs, deps.modules.planner);
+  } catch (error) {
+    // Degraded start (e.g. migrations still pending) must never dead-end
+    // the app: readiness already reports the database state, and the next
+    // successful worker/job-completion cycle keeps the system converging.
+    // A skipped recovery sweep only delays consuming an already-succeeded
+    // job — it never risks a duplicate (handlePlannerResult is idempotent).
+    app.log.warn(
+      { err: error },
+      "S2 planning-completion recovery sweep skipped at startup",
+    );
+  }
   worker.start();
 
   let closed = false;

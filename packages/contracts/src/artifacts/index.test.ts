@@ -192,12 +192,28 @@ describe("PKG-200-AC3: each stage preserves previous fields + producer identity"
     const refuted = planningCycleV1Schema.parse({
       ...base,
       stage: "refuted" as const,
-      refutationFindings: [{ findingId: "f1", description: "Risk found" }],
+      refutationFindings: [
+        {
+          findingId: "f1",
+          severity: "high",
+          claim: "Risk found",
+          evidence: "the evidence",
+          consequence: "the consequence",
+          suggestedResolution: "the resolution",
+        },
+      ],
     });
     expect(refuted.stage).toBe("refuted");
     expect(refuted.plan).toEqual(base.plan);
     expect(refuted.refutationFindings).toEqual([
-      { findingId: "f1", description: "Risk found" },
+      {
+        findingId: "f1",
+        severity: "high",
+        claim: "Risk found",
+        evidence: "the evidence",
+        consequence: "the consequence",
+        suggestedResolution: "the resolution",
+      },
     ]);
     expect(refuted.producerPrincipal).toBe(base.producerPrincipal);
   });
@@ -207,7 +223,16 @@ describe("PKG-200-AC3: each stage preserves previous fields + producer identity"
       ...makeSnapshot(),
       stage: "refuted" as const,
       plan: { milestones: [{ id: "m1", description: "First" }] },
-      refutationFindings: [{ findingId: "f1", description: "Risk found" }],
+      refutationFindings: [
+        {
+          findingId: "f1",
+          severity: "high",
+          claim: "Risk found",
+          evidence: "the evidence",
+          consequence: "the consequence",
+          suggestedResolution: "the resolution",
+        },
+      ],
     };
     const decided = planningCycleV1Schema.parse({
       ...base,

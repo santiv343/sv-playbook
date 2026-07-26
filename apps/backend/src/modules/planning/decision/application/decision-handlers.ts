@@ -135,6 +135,52 @@ export function createDecisionHandlers(
       if (!loaded.ok) return loaded.outcome;
       const { cycle } = loaded;
 
+      // Idempotency (PKG-209, AC5 restart boundary "during materialization,
+      // before/after the DB transaction commits"): a human principal
+      // executes this operation directly (contract §4 — no CAS/proposal
+      // detour for a human caller), so a retried confirmation (the human's
+      // client resubmits after a crash/timeout, having never seen the first
+      // success response) must return the SAME decided artifact and
+      // materialization, never create a second sprint. Keyed on the
+      // refuted artifact already having a `decided`/`accepted` child —
+      // `materializeSprintAndTasks`'s OWN idempotency (PKG-203) is keyed on
+      // `decidedArtifactId`, which is useless against a retry that would
+      // otherwise mint a brand-new decided artifact id every time.
+      const priorDecisions = await artifacts.listByProject(input.projectId);
+      const priorAccepted = priorDecisions.find(
+        (a) =>
+          a.kind === "planning-cycle-v1" &&
+          a.parentArtifactIds.includes(loaded.refutedArtifactId) &&
+          (a.value as { stage?: string; humanDecision?: { outcome?: string } })
+            .stage === "decided" &&
+          (a.value as { humanDecision?: { outcome?: string } }).humanDecision
+            ?.outcome === "accepted",
+      );
+      if (priorAccepted) {
+        const tasks = deps.tasksServiceForExec(ctx.exec);
+        const existingMaterialization = await tasks.materializeSprintAndTasks(
+          ctx.exec,
+          ctx.emit,
+          {
+            decidedArtifactId: priorAccepted.id,
+            projectId: input.projectId,
+            intentVersion: cycle.intentVersion,
+            intentDigest: cycle.intentDigest,
+            taskProposals: cycle.taskProposals,
+          },
+        );
+        if (existingMaterialization.ok) {
+          return {
+            ok: true,
+            output: {
+              decidedArtifactId: priorAccepted.id,
+              sprintId: existingMaterialization.sprintId,
+              taskIds: [...existingMaterialization.taskIds],
+            },
+          };
+        }
+      }
+
       // AC4/AC8: validate the WHOLE dependency batch BEFORE any write —
       // including before the decided artifact itself is created.
       const graph = validateDependencyGraph(cycle.taskProposals);

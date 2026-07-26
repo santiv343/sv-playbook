@@ -47,6 +47,35 @@ export type DecideResult =
   | { readonly ok: true; readonly output: unknown }
   | { readonly ok: false; readonly reason: string };
 
+// S2 (PKG-209): direct human-triggered planning/refutation start. Both
+// operations are delegable (contract §4) — a human may call them directly,
+// the same way a human can amend an intent directly. This is the "Start
+// planning" / "Start refutation" product action.
+export async function requestPlanning(
+  projectId: string,
+  intentVersion: number,
+  intentDigest: string,
+): Promise<{ ok: boolean }> {
+  const res = await fetch(`/api/plans/${projectId}/request-planning`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ intentVersion, intentDigest }),
+  });
+  return { ok: res.ok };
+}
+
+export async function startRefutation(
+  projectId: string,
+  plannedArtifactId: string,
+): Promise<{ ok: boolean }> {
+  const res = await fetch(`/api/plans/${projectId}/start-refutation`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ plannedArtifactId }),
+  });
+  return { ok: res.ok };
+}
+
 export async function decidePlan(
   projectId: string,
   outcome: PlanDecisionOutcome,

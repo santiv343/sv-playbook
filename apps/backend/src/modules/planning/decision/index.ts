@@ -14,3 +14,7 @@ export {
   createDecisionPlugin,
   type DecisionPluginDeps,
 } from "./interface/decision-plugin.js";
+export {
+  createPlanningTriggerPlugin,
+  type PlanningTriggerPluginDeps,
+} from "./interface/planning-trigger-plugin.js";

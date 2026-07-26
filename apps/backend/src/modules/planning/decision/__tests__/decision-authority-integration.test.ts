@@ -46,7 +46,16 @@ function refutedArtifact(): ArtifactRecord {
       intentDigest: INTENT_DIGEST,
       stage: "refuted",
       plan: { milestones: [{ id: "m1", description: "M1" }] },
-      refutationFindings: [{ findingId: "f1", description: "none material" }],
+      refutationFindings: [
+        {
+          findingId: "f1",
+          severity: "info",
+          claim: "none material",
+          evidence: "no material findings",
+          consequence: "none",
+          suggestedResolution: "proceed",
+        },
+      ],
       humanDecision: null,
       sprintProposal: null,
       taskProposals: [{ taskId: "t1", description: "First", dependsOn: [] }],

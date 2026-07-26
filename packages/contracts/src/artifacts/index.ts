@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { refuterFindingSchema } from "../planning/refuter/index.js";
+
 // ─── Artifact primitives (PKG-200) ────────────────────────────────────────
 // Single source for artifact schema types, digest algorithm, and planning
 // cycle contract. Shared across backend + frontend via subpath import.
@@ -85,10 +87,15 @@ export const PLANNING_CYCLE_STAGE_TRANSITIONS: Record<
 // Immutable artifact with typed stage content. Each stage preserves all
 // prior fields (AC3). Strict schema: no extra keys allowed.
 
-export const findingSchema = z.object({
-  findingId: z.string().min(1),
-  description: z.string().min(1),
-});
+// PKG-209 fix: this used to be a SECOND, independent finding shape
+// ({findingId, description}) that drifted from the refuter's own real
+// output shape (`refuterFindingSchema`, PKG-202 — findingId, severity,
+// claim, evidence, consequence, suggestedResolution). Nothing mapped one
+// to the other; a real refuted artifact's stored value always contained
+// the richer shape, so `planningCycleV1Schema`'s strict validation always
+// rejected it once actually exercised end to end (PKG-209's S2 E2E fixture
+// is what surfaced this — PRINCIPLE-011: single source, no second shape).
+export const findingSchema = refuterFindingSchema;
 
 export const milestoneSchema = z.object({
   id: z.string().min(1),

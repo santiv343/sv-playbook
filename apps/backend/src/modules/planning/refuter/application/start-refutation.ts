@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 
 import {
@@ -115,7 +117,14 @@ export function createStartRefutationHandler(
       // decision never gets made without a human owning it, and this is the
       // human who owns the active intent being planned.
       const humanSessionId = ctx.humanSessionId!;
-      const conversationId = `refutation-${input.plannedArtifactId}`;
+      // The delegation grant's conversation_id column is a real uuid
+      // (contract §4's grant shape, migration 030) — it is NOT the same
+      // value as the RunSpec's free-form `conversation` field below (a
+      // human-readable label the S2 E2E fixture's scripted port parses to
+      // find the plannedArtifactId; the real grant/capability validation
+      // never reads RunSpec.conversation, only the capability's own
+      // conversation_id claim).
+      const conversationId = randomUUID();
       const expiresAt = new Date(Date.now() + expiryMs);
 
       const grantResult = await deps.authority.createGrant({
@@ -148,7 +157,7 @@ export function createStartRefutationHandler(
 
       const runSpec: RunSpec = {
         project: input.projectId,
-        conversation: conversationId,
+        conversation: `refutation-${input.plannedArtifactId}`,
         role: REFUTER_ROLE_CONFIG.role,
         contextDigest: contextPack.contextDigest,
         providerProfile: "opencode-v1",

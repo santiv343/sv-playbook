@@ -10,3 +10,5 @@ export type {
 export { FakeAgentExecutionPort } from "./fake-adapter.js";
 export { OpenCodeAgentExecutionPort } from "./opencode-adapter.js";
 export type { OpenCodeAdapterDeps } from "./opencode-adapter.js";
+export { ScriptedAgentExecutionPort } from "./scripted-agent-execution-port.js";
+export type { ScriptedAgentExecutionPortDeps } from "./scripted-agent-execution-port.js";
