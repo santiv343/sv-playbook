@@ -61,6 +61,7 @@ leases, opera Git ni usa CLI.
 
 - [Registro de auditoría D1–D94](../2026-07-23-arquitectura-simplificacion.md)
 - [Mapa del sistema actual](../2026-07-23-mapa-flujo-app.md)
+- [Concepto operativo completo en pseudocódigo](../2026-07-26-concepto-operativo-playbook.md)
 
 El registro conserva hipótesis y decisiones superseded para trazabilidad. Este
 directorio es el spec limpio vigente.
