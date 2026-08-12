@@ -47,32 +47,32 @@ the plan changes). One judgment, triangulated by three specialists.
    living in a head or an agent's memory. Every decision is captured as a reusable preference;
    never asked twice. The human's involvement asymptotically approaches zero.
 
-2. **Opinion-free core (shareability).** For this to be a product and not one person's tool,
-   the **engine** carries no personal opinion. Everything that is an opinion — the workflow,
-   kanban columns, roles, gates and thresholds, packet types, tier definitions, taste, agent
-   routing — is **configuration with a single source of truth**. The engine ships opinion-free;
-   each instance configures its own **constitution**. Two people share the engine and differ
-   only in their constitution. The configurator is an **agent**: a person tells an agent to
-   install and configure playbook, so config is CLI-driven, discoverable, validated, defaulted.
+2. **Explicit opinion authority (shareability).** For this to be a product and not one person's
+   tool, the **engine** carries no personal opinion. Every opinion has one declared authority:
+   committed repo policy for offline build/verify, versioned activated runtime configuration
+   for live behavior, environment/secret references for credentials, or a first-class versioned
+   semantic catalog when it has its own lifecycle. Mirrors are derived and drift-checked.
 
 ## The maturity ladder
 
-Every rule travels: **prose** (an agent must remember) → **gate** (the CLI enforces) →
+Every rule travels: **prose** (an agent must remember) → **gate** (the runtime enforces) →
 **config** (each instance chooses). Only *opinions* reach the config rung; universal
 **invariants** stay in the engine. Where a rule sits tells you its next move. Most of the
 early work is prose → gate; making the product shareable is gate → config.
 
 ## The invariants (the engine's spine — never configurable)
 
-- **The CLI is the sole interface.** Operational state is never read or written directly — by
-  agents or the orchestrator. If the CLI can't do something, that's a gap (a packet), never a
-  shortcut.
-- **Verify, never trust.** The CLI captures evidence and runs the checks itself; an agent's
+- **The application boundary is the sole authority.** Frontends, MCP, workers, agents, and
+  automation invoke declared application capabilities. They never write owned state, invent
+  transitions, or duplicate rules around the application. A missing capability is a task,
+  never a shortcut.
+- **Verify, never trust.** The runtime captures evidence and runs the checks itself; an agent's
   self-report is never believed. Verify beats assertion, always.
 - **No dead ends.** Every error has a non-destructive exit. Durability is backups (primary) +
-  a git reconstruction floor; the CLI never destroys state.
-- **Everything in the repo.** The board (SQLite), definitions, code, decisions, vision — all
-  durable. Nothing important lives only in a chat.
+  a git reconstruction floor; the runtime never destroys state.
+- **Nothing important lives only in a session.** Product intent and policy are committed;
+  operational state and evidence are durable, backed up, and reconstructible without a provider
+  conversation. Storage technology is an adapter, not part of the invariant.
 - **Single source for every fact.**
 
 ## The north star
@@ -85,6 +85,28 @@ early work is prose → gate; making the product shareable is gate → config.
 - **The founder can ship what the agents built without having touched the code** — and it
   meets their bar. The day that's true, the product has proven itself.
 
+## Product acceptance — the journey that must work
+
+The architecture is only a means. The product is accepted when one complete journey works:
+
+1. The human explains intent once to `human-interface`.
+2. `planner` turns approved intent into versioned work; an independent `refuter` challenges
+   important plans before delivery. Only unresolved product/risk decisions return to the human.
+3. Runtime persists the plan, dispatches isolated implementers, monitors progress, retries or
+   recovers, verifies objective facts, and cleans up without human commands.
+4. An independent reviewer evaluates an immutable candidate; runtime re-verifies and performs
+   fast-forward-only Candidate Integration, then records task completion as a separate step.
+5. The human surface shows authoritative status, provenance, pending decisions, evidence, live
+   diagnostics, changed files, usage/cost, CI, and health without presenting agent prose as fact.
+6. After a process crash or a new provider session, work resumes from durable state without the
+   human repeating intent.
+7. A correction or incident can become a proposed rail, test, policy, or taste change, receive
+   the required human/refuter review, and apply to later runs with an activation receipt.
+
+The measurable outcome is fewer human touches per accepted task while acceptance quality and
+truthfulness remain at the configured bar. A backend, database, UI, or MCP server that cannot
+prove this journey is infrastructure, not a successful product.
+
 ## The proving ground
 
 **Aurora, at TIER-3 (maximum strictness, zero exceptions), is the test.** Applying the fully
@@ -94,7 +116,8 @@ does the encoded judgment produce something the builder would ship? If yes, the 
 ## Real-time transparency (a first-class requirement, not a nicety)
 
 The builder must be able to see what every agent is doing **second by second** — the board,
-each task, and on opening a task: the live agent transcript, the files being modified (and
-whether they stayed in scope), the event timeline, evidence captured, verify status, the PR
-and its CI, cost, and a health signal. The rich DB exists precisely so `serve` can render this.
-"I need real data all the time" is a requirement, because trust comes from visibility, not faith.
+each task, and on opening a task: a redacted live transcript/diagnostic stream, files being
+modified (and whether they stayed in scope), event timeline, evidence captured, verify status,
+the PR and its CI, usage/cost, and a health signal. Raw provider output is explicitly marked
+unverified and may remain ephemeral; normalized events and final receipts are durable. "I need
+real data all the time" is a requirement, because trust comes from visibility, not faith.

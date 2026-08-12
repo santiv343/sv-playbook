@@ -25,11 +25,12 @@ const principles = [
   { id: 'PRINCIPLE-009', heading: 'PRINCIPLE-009 — Generated boilerplate, authored deltas', semanticKey: 'principle-generated-boilerplate-authored-deltas' },
   { id: 'PRINCIPLE-010', heading: 'PRINCIPLE-010 — No dead ends', semanticKey: 'principle-no-dead-ends' },
   { id: 'PRINCIPLE-011', heading: 'PRINCIPLE-011 — Single source for every fact', semanticKey: 'principle-single-source-every-fact' },
-  { id: 'PRINCIPLE-012', heading: 'PRINCIPLE-012 — The CLI is the only interface', semanticKey: 'principle-cli-only-interface' },
-  { id: 'PRINCIPLE-013', heading: 'PRINCIPLE-013 — Opinion-free core', semanticKey: 'principle-opinion-free-core' },
+  { id: 'PRINCIPLE-012', heading: 'PRINCIPLE-012 — The application boundary is the only authority', semanticKey: 'principle-cli-only-interface' },
+  { id: 'PRINCIPLE-013', heading: 'PRINCIPLE-013 — Opinions have explicit, versioned authority', semanticKey: 'principle-opinion-free-core' },
   { id: 'PRINCIPLE-014', heading: 'PRINCIPLE-014 — Quality is the operating mode', semanticKey: 'principle-quality-operating-mode' },
   { id: 'PRINCIPLE-015', heading: 'PRINCIPLE-015 — Subtraction has the same machinery as addition', semanticKey: 'principle-subtraction-machinery' },
   { id: 'PRINCIPLE-016', heading: 'PRINCIPLE-016 — Correctness is cross-domain, not file-local', semanticKey: 'principle-cross-domain-correctness' },
+  { id: 'PRINCIPLE-017', heading: 'PRINCIPLE-017 — Architecture is re-derived, not inherited', semanticKey: 'principle-architecture-rederived' },
 ];
 
 const store = openStore(repoRoot);

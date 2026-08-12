@@ -26,7 +26,7 @@ Implementers may use harness tools and shell inside their private work environme
 
 The operating chain is:
 
-`human -> human-interface -> specialist planning/refutation -> delivery-orchestrator -> implementers/reviewers`
+`human -> human-interface -> planner/refuter -> implementers/reviewers`
 
 The runtime surrounds the chain and owns deterministic choreography. Agents do not gain authority from being intelligent, from having shell access, or from receiving a prompt.
 
@@ -35,11 +35,12 @@ Normative role definitions live in the role catalog. The human expects these bou
 - `human-interface` clarifies intent, explains state, maintains the human decision queue, invokes the right specialists, and returns digests. It does not implement, review, dispatch workers, monitor sessions, operate leases, or perform delivery lifecycle work.
 - `planner` turns approved intent into milestones, sprints, tasks, dependencies, and semantic acceptance proposals. Runtime persists and validates them.
 - `refuter` attempts to falsify important intent, plans, architecture, and assumptions independently.
-- `delivery-orchestrator` resolves bounded semantic delivery exceptions and recommends an operational decision. It does not perform deterministic dispatch, verification, lifecycle, integration, cleanup, or transcript polling.
 - `implementer` produces one scoped candidate and reports deviations upward. It does not change scope or shared state.
 - `reviewer` independently judges semantic correctness, tests, design, risk, and intent. It does not edit, merge, close, clean, or approve its own work.
 
 Missing authority or capability produces a typed gap and bubbles through the declared handoff. No role improvises around it.
+
+Human-interface remains an agent principal. Delegable operations require an explicit scoped grant; operations reserved to the human remain typed proposals until the human confirms the exact payload. The intermediary never impersonates the human or receives human credentials.
 
 ## HJ-005: Make provider sessions disposable
 
@@ -119,7 +120,7 @@ Universal safety and consistency properties are runtime gates, not switches. Pro
 
 Defaults for this instance:
 
-- local-first operation with no required cloud service, Docker, or PostgreSQL;
+- local-first operation with no required cloud service; for this instance the founder explicitly chose Docker Compose + PostgreSQL as the canonical local deployment;
 - one human, one project/repo, and one active sprint for the first usable slice;
 - periodic encrypted/verified offsite backup, with provider and cadence configurable;
 - OpenCode as the first harness adapter;
@@ -150,9 +151,9 @@ Tests written by an implementer are evidence, not self-certification. Requiremen
 
 ## HJ-017: Preserve a fast private inner loop and a strict outer gate
 
-Implementers can inspect, edit, run focused tests, and debug freely inside the assigned private environment. The expensive clean verification runs at promotion, not after every edit. Shared state, authority, final evidence, and integration remain outside the agent.
+Implementers can inspect, edit, run focused tests, and debug freely inside the assigned private environment. The expensive clean verification runs at Candidate Integration, not after every edit. Shared state, authority, final evidence, and integration remain outside the agent.
 
-Never weaken the promotion gate to bootstrap another capability. Bootstrap exceptions are explicit, minimal, one-use, evidence-bound, and invalidated after consumption.
+Never weaken the Candidate Integration gate to bootstrap another capability. Bootstrap exceptions are explicit, minimal, one-use, evidence-bound, and invalidated after consumption.
 
 ## HJ-018: Human decision rule
 
