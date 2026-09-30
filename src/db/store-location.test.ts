@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OS_PLATFORM } from '../platform.constants.js';
@@ -40,12 +40,39 @@ test('resolveStoreRoot on non-Windows uses XDG_DATA_HOME', { skip: process.platf
   }
 });
 
-test('openStore creates the store outside the repo tree when the root is a git repo', () => {
-  const root = mkdtempSync(join(tmpdir(), 'svp-store-external-'));
-  initTestRepo(root);
-  const store = openStore(root);
-  const expectedDir = resolveStoreRoot(commonRoot(root));
-  assert.equal(store.dir, expectedDir);
-  assert.ok(!existsSync(join(root, '.svp', 'playbook.sqlite')), 'in-tree .svp/playbook.sqlite should not exist');
-  store.close();
+test('openStore isolates two repo stores under test data and outside their repos', () => {
+  const originalAppData = process.env.APPDATA;
+  const testDataRoot = process.env.LOCALAPPDATA;
+  const roots = [
+    mkdtempSync(join(tmpdir(), 'svp-store-external-a-')),
+    mkdtempSync(join(tmpdir(), 'svp-store-external-b-')),
+  ];
+  const stores = [];
+  try {
+    for (const root of roots) {
+      initTestRepo(root);
+      stores.push(openStore(root));
+    }
+
+    assert.equal(process.env.APPDATA, originalAppData);
+    assert.ok(testDataRoot !== undefined, 'test runner should provide isolated LOCALAPPDATA');
+    const [firstRoot, secondRoot] = roots;
+    assert.ok(firstRoot);
+    assert.ok(secondRoot);
+    const [firstStore, secondStore] = stores;
+    assert.ok(firstStore);
+    assert.ok(secondStore);
+    assert.equal(firstStore.dir, resolveStoreRoot(commonRoot(firstRoot)));
+    assert.equal(secondStore.dir, resolveStoreRoot(commonRoot(secondRoot)));
+    assert.notEqual(firstStore.dir, secondStore.dir);
+    for (const store of stores) {
+      assert.ok(store.dir.startsWith(testDataRoot), 'store should stay under isolated test data');
+    }
+    for (const root of roots) {
+      assert.ok(!existsSync(join(root, '.svp', 'playbook.sqlite')), 'in-tree .svp/playbook.sqlite should not exist');
+    }
+  } finally {
+    for (const store of stores) store.close();
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  }
 });

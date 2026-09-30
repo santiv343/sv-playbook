@@ -12,6 +12,7 @@ scripts/*
 !scripts/stamp-build-digest.mjs
 !scripts/bootstrap-*.mjs
 !scripts/regenerate-context-content.mjs
+!scripts/run-tests.mjs
 *.tgz
 
 # Superpowers scratch workspace

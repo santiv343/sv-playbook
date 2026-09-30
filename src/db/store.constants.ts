@@ -30,6 +30,8 @@ export const DIGEST_ALGORITHM = { SHA256: 'sha256' } as const;
 export const DEFAULT_GIT_BRANCH = { MAIN: 'main', LEGACY: 'master' } as const;
 export const STORE_PROCESS_KIND = { DAEMON: 'daemon' } as const;
 export const NODE_TEST_CONTEXT_ENV = 'NODE_TEST_CONTEXT';
+export const TEST_STORE_DATA_ROOT_ENV = 'SVP_TEST_STORE_DATA_ROOT';
+export const TEST_STORE_ISOLATION_ERROR = 'Node tests that write the external store must run through the isolated test runner.';
 export const DB_FILE = 'playbook.sqlite';
 export const STORE_TABLE = {
   CONSTITUTION_SECTIONS: 'constitution_sections',

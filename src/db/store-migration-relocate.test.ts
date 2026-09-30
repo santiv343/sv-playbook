@@ -1,22 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { relocateStoreIfNeeded } from './store-migration-relocate.js';
 import { resolveStoreRoot } from './store-location.js';
-import { DB_FILE, SVP_DIR } from './store.constants.js';
+import { DB_FILE, SVP_DIR, TEST_STORE_DATA_ROOT_ENV } from './store.constants.js';
 
 function tempRepo(): { repoRoot: string; commonRootPath: string; cleanup: () => void } {
   const repoRoot = mkdtempSync(join(tmpdir(), 'svp-relocate-'));
   const commonRootPath = mkdtempSync(join(tmpdir(), 'svp-common-'));
+  const storeDataRoot = mkdtempSync(join(tmpdir(), 'svp-relocate-data-'));
+  const tempRoot = join(storeDataRoot, 'tmp');
+  mkdirSync(tempRoot);
+  const envKeys = ['LOCALAPPDATA', 'XDG_DATA_HOME', 'TEMP', 'TMP', 'TMPDIR', TEST_STORE_DATA_ROOT_ENV] as const;
+  const previousEnvironment = new Map(envKeys.map((key) => [key, process.env[key]]));
+  process.env.LOCALAPPDATA = storeDataRoot;
+  process.env.XDG_DATA_HOME = storeDataRoot;
+  process.env.TEMP = tempRoot;
+  process.env.TMP = tempRoot;
+  process.env.TMPDIR = tempRoot;
+  process.env[TEST_STORE_DATA_ROOT_ENV] = storeDataRoot;
   return {
     repoRoot,
     commonRootPath,
     cleanup: () => {
-      rmSync(repoRoot, { recursive: true, force: true });
-      rmSync(commonRootPath, { recursive: true, force: true });
+      try {
+        rmSync(repoRoot, { recursive: true, force: true });
+        rmSync(commonRootPath, { recursive: true, force: true });
+      } finally {
+        for (const [key, value] of previousEnvironment) {
+          if (value === undefined) Reflect.deleteProperty(process.env, key);
+          else process.env[key] = value;
+        }
+        rmSync(storeDataRoot, { recursive: true, force: true });
+      }
     },
   };
 }

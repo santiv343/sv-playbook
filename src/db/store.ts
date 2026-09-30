@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync as fsRealpathSync, un
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { stringColumn } from './rows.js';
 import { DB_FILE, NODE_TEST_CONTEXT_ENV, SCHEMA, SCHEMA_VERSION, STORE_PROCESS_KIND, SVP_DIR, WORKTREE_DAEMON_REQUIRED_TEXT } from './store.constants.js';
-import { resolveStoreRoot } from './store-location.js';
+import { assertTestStoreRootIsIsolated, resolveStoreRoot } from './store-location.js';
 import { relocateStoreIfNeeded } from './store-migration-relocate.js';
 import { GIT_ARGUMENT } from '../git.constants.js';
 import { EMPTY_SIZE, OS_PLATFORM } from '../platform.constants.js';
@@ -356,6 +356,7 @@ function createStore(db: Database.Database, dir: string, repoRoot: string): Stor
 }
 
 function openStoreAt(dir: string, repoRoot: string, options?: OpenStoreOptions): Store {
+  assertTestStoreRootIsIsolated(dir);
   mkdirSync(dir, { recursive: true });
   const dbPath = join(dir, DB_FILE);
   const isNew = !existsSync(dbPath);
@@ -381,6 +382,7 @@ export function openStore(repoRoot: string, options?: OpenStoreOptions): Store {
     return daemonStore;
   }
   assertStoreNotHeldByDaemon(repoRoot);
+  assertTestStoreRootIsIsolated(resolveStoreDir(repoRoot));
   relocateStoreIfNeeded(repoRoot, canonicalRootOrRepoRoot(repoRoot));
   return openStoreAt(resolveStoreDir(repoRoot), repoRoot, options);
 }
@@ -392,6 +394,7 @@ export function openStore(repoRoot: string, options?: OpenStoreOptions): Store {
 function openStoreReadOnlyAt(dir: string, repoRoot: string): Store {
   const path = join(dir, DB_FILE);
   if (!existsSync(path)) {
+    assertTestStoreRootIsIsolated(resolveStoreDir(repoRoot));
     relocateStoreIfNeeded(repoRoot, canonicalRootOrRepoRoot(repoRoot));
     openStore(repoRoot).close();
   }
